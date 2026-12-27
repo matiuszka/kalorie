@@ -12,6 +12,7 @@ Statyczna PWA dla jednej osoby, używana na iPhonie. Czysty HTML, CSS i JavaScri
 | `js/backends.js` | Lista miejsc, do których idą sumy dnia (na razie Intervals.icu). |
 | `js/scanner.js` | Kamera i czytnik zxing-wasm. |
 | `js/foods.js` | Wbudowane produkty bez kodu kreskowego. |
+| `js/version.js` | Numer wydania, po którym aplikacja poznaje nową wersję. |
 | `js/app.js` | Ekrany i zdarzenia. |
 | `sw.js` | Tryb offline. |
 | `tests/tests.js` | Testy obliczeń uruchamiane w przeglądarce. |
@@ -64,7 +65,8 @@ Testuj pod `127.0.0.1`, nie `localhost`: to osobna pamięć przeglądarki, a pod
 3. Przejdź zmieniony ekran w szerokości 375 px, w jasnym i ciemnym motywie. Konsola ma być bez błędów.
 4. Gdy dochodzi plik aplikacji, dopisz go do `SHELL` w `sw.js` i podbij `CACHE`.
 5. Przy zmianie wersji zxing-wasm popraw razem adres i sumy kontrolne w `js/scanner.js` oraz ścieżkę w CSP.
-6. Zaktualizuj README, jeśli zmieniło się coś widocznego dla użytkownika.
+6. Podbij `VERSION` w `js/version.js` przy każdej zmianie aplikacji. Numer ma być wyższy niż na aktualnym `main`, także gdy w międzyczasie scalono inną gałąź. Bez tego telefon nie pokaże „Jest nowa wersja”.
+7. Zaktualizuj README, jeśli zmieniło się coś widocznego dla użytkownika.
 
 ## Publikacja
 

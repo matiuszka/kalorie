@@ -34,6 +34,7 @@ const over = { ...full, settings: { ...settings, baseKcal: 1500 }, activities: {
 
 const settingsOpen = async (p) => { p.click('Ustawienia'); await p.settle(); p.doc.querySelectorAll('details').forEach((d) => { d.open = true; }); };
 const pickProduct = async (p, name) => { p.click('#manual'); await p.settle(); p.click(name); };
+const newRelease = (url) => new Response(url.endsWith('js/version.js') ? "export const VERSION = '9999';" : '[]');
 const SCREENS = [
   { name: 'pierwsze uruchomienie', data: null },
   { name: 'pełny dzień', data: full },
@@ -48,6 +49,9 @@ const SCREENS = [
   { name: 'tydzień ponad limit', data: over, open: (p) => p.click('Tydzień') },
   { name: 'tydzień na przełomie miesięcy', data: full, open: (p) => { p.click('Tydzień'); for (let i = 0; i < 4; i += 1) p.click('Poprzedni tydzień'); } },
   { name: 'tydzień, pusto', data: null, open: (p) => p.click('Tydzień') },
+  { name: 'nowa wersja', data: full, network: newRelease },
+  { name: 'nowa wersja, tydzień', data: full, network: newRelease, open: (p) => p.click('Tydzień') },
+  { name: 'nowa wersja, ustawienia', data: full, network: newRelease, open: settingsOpen },
   { name: 'dodaj jedzenie', data: full, open: (p) => p.click('#manual') },
   { name: 'dodaj jedzenie, pusto', data: null, open: (p) => p.click('#manual') },
   { name: 'porcja z miarą', data: full, open: (p) => pickProduct(p, LONG) },
@@ -101,7 +105,7 @@ async function openApp(screen, [width, height], html) {
 
     static now() { return now; }
   };
-  win.fetch = async () => (screen.network ? screen.network() : new Response('[]'));
+  win.fetch = async (url) => (screen.network ? screen.network(String(url)) : new Response('[]'));
   const stub = (name, value) => Object.defineProperty(win.navigator, name, { value, configurable: true });
   stub('serviceWorker', { register: () => new Promise(() => {}) });
   stub('storage', {});

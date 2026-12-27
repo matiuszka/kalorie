@@ -1,7 +1,7 @@
 // Własne pliki: najpierw sieć, a bez internetu kopia. Skaner (przypięta wersja): najpierw kopia.
 // Zapytań do intervals.icu i Open Food Facts nie zapisujemy.
-const CACHE = 'kalorie-3';
-const SHELL = ['./', 'css/app.css', 'js/app.js', 'js/calc.js', 'js/store.js', 'js/api.js', 'js/backends.js', 'js/scanner.js', 'js/foods.js',
+const CACHE = 'kalorie-4';
+const SHELL = ['./', 'css/app.css', 'js/app.js', 'js/version.js', 'js/calc.js', 'js/store.js', 'js/api.js', 'js/backends.js', 'js/scanner.js', 'js/foods.js',
   'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png'];
 const LIB = 'https://cdn.jsdelivr.net/npm/zxing-wasm@';
 
@@ -23,6 +23,8 @@ async function store(request, response) {
 self.addEventListener('fetch', (e) => {
   const { request } = e;
   if (request.method !== 'GET') return;
+  // Sprawdzanie wersji omija kopię: nowy numer obok starych plików udawałby bez internetu, że aplikacja jest już nowa.
+  if (request.cache === 'no-store') return;
   if (request.url.startsWith(LIB)) {
     e.respondWith(caches.match(request.url).then((hit) => hit || fetch(request).then((r) => store(request.url, r))));
   } else if (request.url.startsWith(self.registration.scope)) {

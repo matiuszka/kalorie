@@ -81,6 +81,7 @@ section { margin-top: 26px; }
 .check input { width: 24px; height: 24px; margin: 0; accent-color: var(--accent); flex: none; }
 .check .muted { display: block; margin-top: 3px; }
 .empty { padding: 14px; }
+.update { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; padding: 10px 10px 10px 16px; border-radius: 16px; background: var(--card); }
 .setup { margin: 14px 0; padding: 18px; border-radius: 16px; background: var(--card); display: grid; gap: 12px; }
 
 /* Pływa pośrodku, żeby nie zasłaniać kalorii i plusów przy prawej krawędzi. */
