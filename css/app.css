@@ -36,7 +36,7 @@ button { cursor: pointer; touch-action: manipulation; }
 .top .link { padding: 12px 10px; }
 .head .sum { margin-left: auto; }
 dialog .top { margin-bottom: 8px; }
-.top .day { border: 0; background: none; min-height: 44px; flex: 1; text-align: center; font-weight: 650; }
+.top .day { border: 0; background: none; min-height: 44px; flex: 1; padding: 0; text-align: center; font-weight: 650; }
 .hero { padding: 14px 0 20px; }
 .hero .big { font-size: 60px; font-weight: 700; line-height: 1.05; letter-spacing: -.02em; }
 .hero .big.over { color: var(--warn); }
@@ -73,6 +73,10 @@ dialog::backdrop { background: rgb(0 0 0 / .45); }
 .stack { display: grid; gap: 16px; }
 .stack > * { min-width: 0; }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: end; }
+.two > .btn { padding-inline: 6px; }
+.two > .wide { grid-column: 1 / -1; }
+.amount { grid-template-columns: 96px 1fr; }
+@media (max-width: 359px) { .amount { grid-template-columns: 1fr; } }
 label { display: grid; gap: 5px; font-weight: 600; font-size: 15px; min-width: 0; }
 label .muted { font-weight: 400; }
 input:not([type=checkbox]):not([type=file]), select { width: 100%; min-height: 48px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); font-size: 17px; font-weight: 400; }

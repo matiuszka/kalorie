@@ -1,0 +1,4 @@
+:root { color-scheme: light dark; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+#stage { overflow-x: auto; }
+iframe { border: 1px solid; display: block; }

@@ -40,6 +40,6 @@ Nie ma budowania ani zależności do instalowania:
 python3 -m http.server 8123 --bind 127.0.0.1
 ```
 
-Aplikacja: http://localhost:8123/, testy: http://localhost:8123/tests/index.html
+Aplikacja: http://localhost:8123/, testy: http://localhost:8123/tests/index.html (obliczenia) i http://localhost:8123/tests/ui.html (układ ekranów)
 
 Zasady pracy nad kodem, także dla agentów AI, są w [AGENTS.md](AGENTS.md).
