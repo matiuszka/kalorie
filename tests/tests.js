@@ -1,0 +1,63 @@
+import * as c from '../js/calc.js';
+import { fromOpenFoodFacts, groupActivities } from '../js/api.js';
+import { parseBackup } from '../js/store.js';
+
+const out = [];
+let failed = 0;
+const eq = (name, got, want) => {
+  const ok = JSON.stringify(got) === JSON.stringify(want);
+  if (!ok) failed += 1;
+  out.push(`${ok ? 'OK  ' : 'BŁĄD'} ${name}${ok ? '' : `: ${JSON.stringify(got)} zamiast ${JSON.stringify(want)}`}`);
+};
+const throws = (name, fn) => { let t = false; try { fn(); } catch { t = true; } eq(name, t, true); };
+
+eq('przecinek', c.num('1,5'), 1.5);
+eq('puste pole', c.num(''), null);
+eq('śmieci', c.num('12abc'), null);
+eq('ujemna', c.num('-300'), -300);
+eq('zmiana miesiąca', c.shiftDate('2026-03-01', -1), '2026-02-28');
+eq('zmiana czasu', c.shiftDate('2026-10-25', 1), '2026-10-26');
+eq('zmiana roku', c.shiftDate('2026-12-31', 1), '2027-01-01');
+
+const s = { weight: 80, baseKcal: 2200, adjustKcal: 0, proteinPerKg: 2, fatPerKg: 1 };
+const rest = c.targets(s);
+const ride = c.targets(s, 800);
+eq('białko na kg', rest.protein, 160);
+eq('węgle = reszta', rest.carbs, (2200 - 640 - 720) / 4);
+eq('trening nie rusza białka i tłuszczu', [ride.protein, ride.fat], [160, 80]);
+eq('trening idzie w węgle', ride.carbs - rest.carbs, 200);
+eq('węgle za trening', ride.trainingCarbs, 200);
+eq('za mało kalorii', [c.targets({ ...s, baseKcal: 1000 }).carbs, c.targets({ ...s, baseKcal: 1000 }).tooLow], [0, true]);
+eq('makro składa się na cel', ride.protein * 4 + ride.fat * 9 + ride.carbs * 4, ride.kcal);
+
+const acts = [{ id: 'a', kcal: 700 }, { id: 'b', kcal: 100 }, { id: 'c', kcal: null }];
+eq('suma treningów', c.activityKcal(acts, {}, 100), 800);
+eq('wyłączony trening', c.activityKcal(acts, { b: true }, 50), 350);
+
+const per100 = { kcal: 200, protein: 10, fat: 4, carbs: 30 };
+eq('porcja', c.entryValues({ per100, grams: 150 }), { kcal: 300, protein: 15, fat: 6, carbs: 45 });
+eq('suma z wpisem za porcję', c.sumEntries([{ per100, grams: 100 }, { total: { kcal: 50, protein: 1, fat: 1, carbs: 9 } }]).kcal, 250);
+eq('spójne dane', c.looksWrong(per100), false);
+eq('niespójne dane', c.looksWrong({ kcal: 50, protein: 10, fat: 20, carbs: 30 }), true);
+
+eq('EAN-13', c.parseCode('5900512300108'), '5900512300108');
+eq('EAN z odstępami', c.parseCode('5 900512 300108'), '5900512300108');
+eq('literówka w EAN', c.parseCode('5900512300109'), null);
+eq('EAN-8', c.parseCode('96385074'), '96385074');
+eq('UPC-A', c.parseCode('036000291452'), '0036000291452');
+eq('QR GS1', c.parseCode('https://id.gs1.org/01/05900512300108/10/ABC?17=261231'), '5900512300108');
+eq('DataMatrix GS1', c.parseCode('010590051230010817261231'), '5900512300108');
+eq('GTIN-14 z EAN-8', c.parseCode('00000096385074'), '96385074');
+eq('zwykły QR', c.parseCode('https://example.com/konkurs'), null);
+
+eq('OFF: przeliczenie z kJ i braki', fromOpenFoodFacts('1', { product_name: 'X', nutriments: { 'energy-kj_100g': 418.4, proteins_100g: '1.25' } }).per100,
+  { kcal: 100, protein: 1.3, fat: null, carbs: null });
+eq('grupowanie aktywności', groupActivities([{ id: 1, name: 'Zwift', type: 'VirtualRide', start_date_local: '2026-12-22T20:39:23', calories: 723 }]),
+  { '2026-12-22': [{ id: '1', name: 'Zwift', type: 'VirtualRide', kcal: 723 }] });
+
+throws('obcy plik kopii', () => parseBackup('{"a":1}'));
+throws('uszkodzona kopia', () => parseBackup('{"app":"kalorie","version":1,"diary":{"2026-01-01":[{"name":"x"}]}}'));
+eq('dobra kopia', parseBackup(JSON.stringify({ app: 'kalorie', version: 1, settings: { weight: 80 }, diary: { '2026-01-01': [{ meal: 'Obiad', name: 'x', per100, grams: 50 }] } })).diary['2026-01-01'][0].grams, 50);
+
+document.getElementById('out').textContent = `${failed ? `NIEPOWODZENIA: ${failed}` : `Wszystkie testy przeszły (${out.length})`}\n\n${out.join('\n')}`;
+document.title = failed ? 'BŁĄD' : 'OK';
