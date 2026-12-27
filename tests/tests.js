@@ -71,6 +71,25 @@ eq('wbudowane: unikalne id', new Set(FOODS.map((f) => f.id)).size, FOODS.length)
 eq('wbudowane: spójne kalorie', FOODS.filter((f) => c.looksWrong(f.per100)).map((f) => f.name), []);
 eq('wbudowane: poprawne miary', FOODS.filter((f) => !f.measures.length || f.measures.some((m) => !(m.grams > 0 && m.grams <= 1000))).map((f) => f.name), []);
 
+eq('poniedziałek tygodnia', ['2026-12-21', '2026-12-27', '2027-01-01', '2026-10-25'].map(c.weekStart), ['2026-12-21', '2026-12-21', '2026-12-28', '2026-10-19']);
+const total = (kcal) => ({ total: { kcal, protein: 100, fat: 50, carbs: 200 } });
+const weekData = {
+  settings: { ...s, activityPct: 100 },
+  diary: { '2026-12-21': [total(1000), total(1000)], '2026-12-22': [total(3200)], '2026-12-24': [], '2026-12-25': [total(300)] },
+  activities: { '2026-12-22': [{ id: 'a', kcal: 800 }, { id: 'b', kcal: 500 }, { id: 'c', kcal: null }] },
+  excluded: { b: true },
+};
+const days = c.weekDays(weekData, '2026-12-21');
+eq('tydzień: dni', [days.length, days[0].key, days[6].key], [7, '2026-12-21', '2026-12-27']);
+eq('tydzień: cel z treningiem danego dnia', days.slice(0, 2).map((d) => d.target.kcal), [2200, 3000]);
+const week = c.weekSummary(days, '2026-12-25');
+eq('tydzień: bez dzisiaj i dni pustych', [week.count, week.eaten.kcal, week.target.kcal, week.balance], [2, 2600, 2600, 0]);
+eq('tydzień: średnie makro', [week.eaten.protein, week.target.protein], [150, 160]);
+eq('tydzień: treningi bez odznaczonych', [week.workouts, week.training], [1, 800]);
+eq('tydzień: tylko dzisiaj', c.weekSummary(days, '2026-12-21').eaten, null);
+const bare = c.weekSummary(c.weekDays({ ...weekData, settings: { ...s, weight: null, activityPct: 100 } }, '2026-12-21'), '2026-12-25');
+eq('tydzień: bez ustawień', [bare.eaten.kcal, bare.target, bare.balance], [2600, null, null]);
+
 throws('obcy plik kopii', () => parseBackup('{"a":1}'));
 throws('uszkodzona kopia', () => parseBackup('{"app":"kalorie","version":1,"diary":{"2026-01-01":[{"name":"x"}]}}'));
 eq('dobra kopia', parseBackup(JSON.stringify({ app: 'kalorie', version: 1, settings: { weight: 80 }, diary: { '2026-01-01': [{ meal: 'Obiad', name: 'x', per100, grams: 50 }] } })).diary['2026-01-01'][0].grams, 50);

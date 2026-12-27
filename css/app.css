@@ -31,26 +31,37 @@ button { cursor: pointer; touch-action: manipulation; }
 .link { border: 0; background: none; padding: 12px 0; min-height: 44px; color: var(--accent); font-weight: 600; }
 .icon { width: 44px; height: 44px; border: 0; background: none; font-size: 26px; line-height: 1; color: var(--accent); flex: none; }
 
+.views { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.switch { display: flex; border-radius: 12px; background: var(--track); padding: 0 2px; }
+.switch button { position: relative; z-index: 0; min-height: 44px; padding: 0 16px; border: 0; background: none; font-weight: 600; }
+.switch [aria-pressed=true]::before { content: ""; position: absolute; inset: 3px 1px; z-index: -1; border-radius: 10px; background: var(--card); }
 .top { display: flex; align-items: center; margin: 0 -10px; }
 .top h1 { font-size: 18px; font-weight: 650; min-width: 0; }
 .top .link { padding: 12px 10px; }
 .head .sum { margin-left: auto; }
 dialog .top { margin-bottom: 8px; }
 .top .day { border: 0; background: none; min-height: 44px; flex: 1; text-align: center; font-weight: 650; }
-.hero { padding: 14px 0 20px; }
+.hero { padding: 6px 0 20px; }
 .hero .big { font-size: 60px; font-weight: 700; line-height: 1.05; letter-spacing: -.02em; }
 .hero .big.over { color: var(--warn); }
 .hero .sumline { margin-top: 6px; }
 .macros { display: grid; gap: 14px; padding-bottom: 8px; }
 .macro .row { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 5px; }
 .macro b { font-weight: 650; }
-.macro progress { appearance: none; -webkit-appearance: none; display: block; width: 100%; height: 9px; border: 0; border-radius: 5px; overflow: hidden; background: var(--track); }
-.macro progress::-webkit-progress-bar { background: var(--track); }
-.macro progress::-webkit-progress-value { background: var(--c); border-radius: 5px; }
-.macro progress::-moz-progress-bar { background: var(--c); border-radius: 5px; }
+progress { appearance: none; -webkit-appearance: none; display: block; width: 100%; height: 9px; border: 0; border-radius: 5px; overflow: hidden; background: var(--track); }
+progress::-webkit-progress-bar { background: var(--track); }
+progress::-webkit-progress-value { background: var(--c); border-radius: 5px; }
+progress::-moz-progress-bar { background: var(--c); border-radius: 5px; }
 .protein { --c: var(--protein); } .fat { --c: var(--fat); } .carbs { --c: var(--carbs); }
-.macro.over progress { --c: var(--warn); }
+.macro.over { --c: var(--warn); }
 .macro .note { margin-top: 4px; }
+
+.nosummary { padding: 6px 0 16px; }
+.weekday { --c: var(--accent); }
+.weekday.over { --c: var(--warn); }
+.weekday .date { width: 48px; flex: none; }
+.weekday .date > *, .weekday .kcal .muted, .weekday .kcal .warn { display: block; }
+.weekday .kcal { min-width: 104px; text-align: right; }
 
 section { margin-top: 26px; }
 .head { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 44px; }
