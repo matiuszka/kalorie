@@ -1,7 +1,7 @@
 // Własne pliki: najpierw sieć, a bez internetu kopia. Skaner (przypięta wersja): najpierw kopia.
 // Zapytań do intervals.icu i Open Food Facts nie zapisujemy.
-const CACHE = 'kalorie-2';
-const SHELL = ['./', 'css/app.css', 'js/app.js', 'js/calc.js', 'js/store.js', 'js/api.js', 'js/scanner.js', 'js/foods.js',
+const CACHE = 'kalorie-3';
+const SHELL = ['./', 'css/app.css', 'js/app.js', 'js/calc.js', 'js/store.js', 'js/api.js', 'js/backends.js', 'js/scanner.js', 'js/foods.js',
   'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png'];
 const LIB = 'https://cdn.jsdelivr.net/npm/zxing-wasm@';
 

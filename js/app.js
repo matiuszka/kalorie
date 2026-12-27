@@ -1,9 +1,10 @@
 import {
   num, dateKey, shiftDate, estimateBase, activityKcal, targets, entryValues, sumEntries, looksWrong, parseCode,
-  mergeMeasures, amount, weekStart, weekDays, weekSummary,
+  mergeMeasures, amount, weekStart, weekDays, weekSummary, unsentRecords,
 } from './calc.js';
-import { state, save, getKey, setKey, uid, exportJson, parseBackup, replaceState } from './store.js';
+import { state, save, getKey, setKey, uid, exportJson, parseBackup, replaceState, linkOf } from './store.js';
 import { findProduct, fetchActivities } from './api.js';
+import { BACKENDS } from './backends.js';
 import { FOODS } from './foods.js';
 import { loadReader, readImage, startCamera } from './scanner.js';
 
@@ -18,6 +19,8 @@ let week = null; // poniedziałek oglądanego tygodnia albo null, gdy widać dzi
 let syncing = false;
 let syncError = '';
 let lastAttempt = 0;
+const sending = new Set(); // id miejsc, do których właśnie wysyłamy
+const sendErrors = {};
 let camera = null;
 let sheetId = 0; // rośnie przy każdej zmianie okna; chroni przed spóźnionymi odpowiedziami
 
@@ -66,6 +69,14 @@ function persist() {
   if (save()) return true;
   toast('Nie udało się zapisać. Zrób kopię zapasową i zwolnij miejsce w telefonie.');
   return false;
+}
+
+/** Zapis po zmianie wpisów z oglądanego dnia: dzień trafia też do wysłania. */
+function persistDiary() {
+  for (const b of BACKENDS) linkOf(b.id).queue[day] = true;
+  const ok = persist();
+  if (ok) sendChanged();
+  return ok;
 }
 
 function dayLabel(key) {
@@ -226,6 +237,7 @@ function renderDay() {
     // Wpisy z posiłkiem spoza listy (np. ze starej kopii) nie mogą zniknąć z ekranu.
     ...[...new Set(entries.map((e) => e.meal))].filter((m) => !MEALS.includes(m))
       .map((m) => mealSection(m, entries.filter((e) => e.meal === m))),
+    ...BACKENDS.filter((b) => b.ready()).map(sendSection),
   );
 }
 
@@ -374,6 +386,53 @@ async function sync(manual = false) {
   render();
 }
 
+// --- wysyłka sum dnia -----------------------------------------------------
+
+function sendSection(b) {
+  const link = linkOf(b.id);
+  const busy = sending.has(b.id);
+  const n = unsentRecords(state, link, today, true).length;
+  const at = link.at && new Date(link.at).toLocaleString('pl-PL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  return h('section', {},
+    h('div', { class: 'head' }, h('h2', {}, b.name),
+      h('button', { class: 'link', disabled: busy || !n, onclick: () => send(b, true) }, busy ? 'Wysyłam…' : 'Wyślij teraz')),
+    h('p', { class: 'muted num' },
+      n ? `Niewysłane sumy: ${n} ${n === 1 ? 'dzień' : 'dni'}.` : 'Wszystko wysłane.', at && ` Ostatnia wysyłka: ${at}.`),
+    sendErrors[b.id] && h('p', { class: 'warn' }, sendErrors[b.id]));
+}
+
+/** Z `all` wysyła też dni sprzed włączenia wysyłki i sprzed wczytania kopii. */
+async function send(b, all = false) {
+  if (!b.ready() || sending.has(b.id)) return;
+  const link = linkOf(b.id);
+  const { sent } = link; // zmiana klucza w trakcie podmienia ten obiekt, więc nowe konto zaczyna od zera
+  const records = unsentRecords(state, link, today, all);
+  if (!records.length) return;
+  sending.add(b.id);
+  delete sendErrors[b.id];
+  render();
+  let ok = false;
+  try {
+    await b.send(records);
+    ok = true;
+    for (const r of records) sent[r.day] = JSON.stringify(r);
+    link.at = Date.now();
+    // Dzień zmieniony w trakcie wysyłania różni się od wysłanego, więc zostaje w kolejce.
+    const changed = new Set(unsentRecords(state, link, today, false).map((r) => r.day));
+    for (const d of Object.keys(link.queue)) if (d <= today && !changed.has(d)) delete link.queue[d];
+    persist();
+  } catch (e) {
+    sendErrors[b.id] = e.message;
+  }
+  sending.delete(b.id);
+  render();
+  if (ok) sendChanged();
+}
+
+function sendChanged() {
+  if (state.settings.autoSend) BACKENDS.forEach((b) => send(b));
+}
+
 // --- dodawanie jedzenia ---------------------------------------------------
 
 /** Bez wielkich liter i polskich znaków, żeby „jablko” znalazło „Jabłko”. */
@@ -487,7 +546,7 @@ function openPortion(source, meal = defaultMeal(), startWith = null) {
     (state.diary[day] ||= []).push({
       id: uid(), meal: f.meal.value, name: product.name, ...got, per100: product.per100, productId: product.id,
     });
-    if (persist()) { sheet.close(); toast(`Dodano: ${product.name}`); }
+    if (persistDiary()) { sheet.close(); toast(`Dodano: ${product.name}`); }
     render();
   },
   product.brand && h('p', { class: 'muted' }, product.brand),
@@ -569,7 +628,7 @@ function openProductForm(product, meal = defaultMeal(), notice = '') {
     if (!values) return;
     if (!known && f.mode.value === 'total') {
       (state.diary[day] ||= []).push({ id: uid(), meal: f.meal.value, name, total: values });
-      if (persist()) { sheet.close(); toast(`Dodano: ${name}`); }
+      if (persistDiary()) { sheet.close(); toast(`Dodano: ${name}`); }
       render();
       return;
     }
@@ -693,7 +752,7 @@ function openEntry(entry) {
       Object.assign(entry, got);
     }
     entry.meal = f.meal.value;
-    if (persist()) sheet.close();
+    if (persistDiary()) sheet.close();
     render();
   },
   ...(entry.total ? [macroInputs(entry.total)] : picker.nodes),
@@ -703,7 +762,7 @@ function openEntry(entry) {
     class: 'btn danger', type: 'button', onclick: () => {
       list.splice(list.indexOf(entry), 1);
       if (!list.length) delete state.diary[day];
-      if (persist()) sheet.close();
+      if (persistDiary()) sheet.close();
       render();
     },
   }, 'Usuń z dziennika')));
@@ -717,6 +776,7 @@ function openSettings() {
   const read = (f) => ({
     weight: num(f.weight.value), baseKcal: num(f.baseKcal.value), adjustKcal: num(f.adjustKcal.value || '0'),
     proteinPerKg: num(f.proteinPerKg.value), fatPerKg: num(f.fatPerKg.value), activityPct: num(f.activityPct.value),
+    autoSend: f.autoSend.checked ? 1 : 0,
   });
   const valid = (v) => v.weight > 0 && v.baseKcal > 0 && v.adjustKcal !== null
     && v.proteinPerKg !== null && v.proteinPerKg >= 0 && v.fatPerKg !== null && v.fatPerKg >= 0
@@ -731,12 +791,23 @@ function openSettings() {
   const el = form((f) => {
     const v = read(f);
     if (!valid(v)) { toast('Sprawdź wagę, kalorie, limity i procent (0–100).'); return; }
+    if (v.weight !== s.weight) {
+      state.weights[today] = v.weight;
+      for (const b of BACKENDS) linkOf(b.id).queue[today] = true;
+    }
     Object.assign(s, v);
     const key = f.apiKey.value.trim();
-    if (key) { setKey(key); lastAttempt = 0; }
+    if (key && key !== getKey()) {
+      setKey(key);
+      lastAttempt = 0;
+      // Nowy klucz może należeć do innego konta, na którym nic jeszcze nie ma.
+      Object.assign(linkOf('intervals'), { sent: {}, at: null });
+      delete sendErrors.intervals;
+    }
     if (persist()) { sheet.close(); toast('Zapisano ustawienia.'); }
     render();
     sync();
+    sendChanged();
   },
   textInput('Waga (kg)', 'weight', field(s.weight), { oninput: () => update() }),
   textInput('Kalorie na dzień bez treningu', 'baseKcal', field(s.baseKcal), { hint: 'Nie wliczaj tu treningów, bo dodają się same.', oninput: () => update() }),
@@ -762,15 +833,19 @@ function openSettings() {
     textInput('Limit białka (g/kg)', 'proteinPerKg', field(s.proteinPerKg), { oninput: () => update() }),
     textInput('Limit tłuszczu (g/kg)', 'fatPerKg', field(s.fatPerKg), { oninput: () => update() })),
   summary,
-  h('fieldset', {}, h('legend', {}, 'Treningi z intervals.icu'),
+  h('fieldset', {}, h('legend', {}, 'Intervals.icu'),
     textInput('Klucz API', 'apiKey', '', {
       decimal: false, type: 'password', autocapitalize: 'off', spellcheck: false, placeholder: getKey() ? 'Zapisany, możesz zmienić' : '',
       hint: 'Znajdziesz go w intervals.icu: Settings, Developer Settings. Zostaje tylko w tym telefonie.',
     }),
     getKey() && h('button', {
-      class: 'btn danger', type: 'button', onclick: () => { setKey(''); syncError = ''; openSettings(); render(); toast('Usunięto klucz.'); },
+      class: 'btn danger', type: 'button', onclick: () => { setKey(''); syncError = ''; delete sendErrors.intervals; openSettings(); render(); toast('Usunięto klucz.'); },
     }, 'Usuń zapisany klucz'),
-    textInput('Ile kalorii z treningu doliczać (%)', 'activityPct', field(s.activityPct), { oninput: () => update() })),
+    textInput('Ile kalorii z treningu doliczać (%)', 'activityPct', field(s.activityPct), { oninput: () => update() }),
+    h('label', { class: 'check' },
+      h('input', { type: 'checkbox', name: 'autoSend', checked: !!s.autoSend }),
+      h('span', {}, 'Wysyłaj sumy dnia automatycznie',
+        h('span', { class: 'muted' }, 'Kalorie, białko, tłuszcz i węglowodany po każdej zmianie w dzienniku, a waga po zmianie w ustawieniach. Zastąpią to, co jest tam w tych polach.')))),
   h('button', { class: 'btn primary' }, 'Zapisz ustawienia'));
   update();
   openSheet('Ustawienia', el, h('fieldset', {}, h('legend', {}, 'Kopia zapasowa'),
@@ -803,6 +878,11 @@ async function importBackup(e) {
       h('p', {}, `Kopia zastąpi wszystko, co jest teraz w aplikacji. Dni dziennika: ${days} w kopii, ${Object.keys(state.diary).length} teraz. Produkty: ${Object.keys(next.products).length} w kopii, ${Object.keys(state.products).length} teraz.`),
       h('button', {
         class: 'btn primary', onclick: () => {
+          // Dni wysłane już po zrobieniu kopii też mogą wymagać poprawienia.
+          for (const [id, link] of Object.entries(state.sync)) {
+            const target = (next.sync[id] ||= { sent: {}, queue: {}, at: null });
+            for (const d of Object.keys(link.sent)) target.sent[d] = '';
+          }
           if (replaceState(next)) { sheet.close(); toast('Wczytano kopię.'); lastAttempt = 0; } else toast('Brak miejsca. Nic nie zmieniono.');
           render();
           sync();
@@ -825,6 +905,7 @@ function wake() {
     render();
   }
   sync();
+  sendChanged();
 }
 
 document.addEventListener('visibilitychange', () => {
@@ -832,8 +913,11 @@ document.addEventListener('visibilitychange', () => {
   else if (camera) sheet.close(); // iOS i tak zatrzymuje kamerę w tle
 });
 
+window.addEventListener('online', sendChanged);
+
 render();
 sync();
+sendChanged();
 navigator.storage?.persist?.();
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready)

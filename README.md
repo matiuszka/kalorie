@@ -8,7 +8,7 @@ Prywatny dziennik kalorii na iPhone'a: skaner kodów, miary domowe i treningi do
 
 1. Otwórz adres w Safari i wybierz Udostępnij → „Dodaj do ekranu początkowego”.
 2. Uruchom aplikację z ikony i otwórz **Ustawienia**: waga, kalorie na dzień bez treningu, limity białka i tłuszczu.
-3. Wklej klucz API z intervals.icu (Settings → Developer Settings), jeśli chcesz doliczać treningi.
+3. Wklej klucz API z intervals.icu (Settings → Developer Settings), jeśli chcesz doliczać treningi i wysyłać tam sumy dnia.
 
 Ikona i Safari mają osobną pamięć, więc używaj tylko ikony. Usunięcie ikony może skasować dziennik, dlatego co jakiś czas użyj „Zapisz kopię” w Ustawieniach.
 
@@ -18,6 +18,7 @@ Ikona i Safari mają osobną pamięć, więc używaj tylko ikony. Usunięcie iko
 - **Miary:** porcja i całe opakowanie z bazy, a do tego własne, np. kromka, sztuka lub łyżka. Można zważyć kilka sztuk naraz, a aplikacja policzy wagę jednej.
 - **Wpisy ręczne:** na 100 g (produkt zostaje zapamiętany) albo za całą porcję.
 - **Treningi:** z ostatnich 14 dni, po otwarciu aplikacji i po powrocie do niej (nie częściej niż co 5 minut) oraz po „Odśwież”. Każdy można odznaczyć.
+- **Wysyłka do Intervals.icu:** kalorie, białko, tłuszcz i węglowodany zjedzone danego dnia trafiają tam po każdej zmianie w dzienniku, a waga po zmianie w ustawieniach. Bez internetu czekają na następną okazję. „Wyślij teraz” na dole dnia wysyła też starsze dni. Automat można wyłączyć w ustawieniach.
 - **Tydzień:** kalorie każdego dnia względem celu, a do tego średnia dzienna, bilans, średnie makro i suma treningów. Dotknij dnia, aby go otworzyć.
 - **Offline:** dziennik i zapisane produkty działają bez internetu.
 
@@ -32,7 +33,8 @@ Ikona i Safari mają osobną pamięć, więc używaj tylko ikony. Usunięcie iko
 
 - Produkty pochodzą z [Open Food Facts](https://world.openfoodfacts.org) (licencja ODbL). Trafia tam tylko numer kodu.
 - Treningi pochodzą z [intervals.icu](https://intervals.icu).
-- Dziennik i klucz API są tylko w pamięci przeglądarki telefonu. Klucza nie ma w repo ani w kopii zapasowej.
+- Do intervals.icu trafiają tylko sumy dnia i waga, o ile podasz klucz. Zastępują to, co jest tam w tych polach. Lista produktów zostaje w telefonie.
+- Pełny dziennik i klucz API są tylko w pamięci przeglądarki telefonu. Klucza nie ma w repo ani w kopii zapasowej.
 
 ## Uruchomienie lokalne
 

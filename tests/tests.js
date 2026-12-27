@@ -1,5 +1,5 @@
 import * as c from '../js/calc.js';
-import { fromOpenFoodFacts, groupActivities } from '../js/api.js';
+import { fromOpenFoodFacts, groupActivities, toWellness } from '../js/api.js';
 import { FOODS } from '../js/foods.js';
 import { parseBackup } from '../js/store.js';
 
@@ -90,11 +90,30 @@ eq('tydzień: tylko dzisiaj', c.weekSummary(days, '2026-12-21').eaten, null);
 const bare = c.weekSummary(c.weekDays({ ...weekData, settings: { ...s, weight: null, activityPct: 100 } }, '2026-12-21'), '2026-12-25');
 eq('tydzień: bez ustawień', [bare.eaten.kcal, bare.target, bare.balance], [2600, null, null]);
 
+const box = {
+  diary: { '2026-12-20': [total(500)], '2026-12-21': [{ per100, grams: 33 }], '2026-12-30': [total(900)] },
+  weights: { '2026-12-21': 79.5, '2026-12-19': 80 },
+};
+const link = { sent: {}, queue: { '2026-12-21': true, '2026-12-30': true } };
+const auto = c.unsentRecords(box, link, '2026-12-22', false);
+eq('wysyłka: tylko zmienione dni, bez przyszłych', auto, [{ day: '2026-12-21', eaten: { kcal: 66, protein: 3.3, fat: 1.3, carbs: 9.9 }, weight: 79.5 }]);
+eq('wysyłka: przycisk obejmuje starsze dni', c.unsentRecords(box, link, '2026-12-22', true).map((r) => r.day), ['2026-12-19', '2026-12-20', '2026-12-21']);
+eq('wysyłka: pola intervals.icu', toWellness(auto[0]), { id: '2026-12-21', kcalConsumed: 66, carbohydrates: 9.9, protein: 3.3, fatTotal: 1.3, weight: 79.5 });
+eq('wysyłka: sama waga nie rusza makro', toWellness({ day: '2026-12-19', weight: 80 }), { id: '2026-12-19', weight: 80 });
+eq('wysyłka: wysłany dzień nie wraca', c.unsentRecords(box, { ...link, sent: { '2026-12-21': JSON.stringify(auto[0]) } }, '2026-12-22', false), []);
+const gone = (sent) => c.unsentRecords({ diary: {}, weights: {} }, { sent, queue: { '2026-12-21': true } }, '2026-12-22', false);
+eq('wysyłka: usunięty dzień jest czyszczony', gone({ '2026-12-21': JSON.stringify(auto[0]) }).map(toWellness), [{ id: '2026-12-21', kcalConsumed: -1, carbohydrates: -1, protein: -1, fatTotal: -1 }]);
+eq('wysyłka: niewysłany i już wyczyszczony dzień pomijany', [gone({}), gone({ '2026-12-21': '{"day":"2026-12-21","clear":true}' }), gone({ '2026-12-21': '{"day":"2026-12-21","weight":80}' })], [[], [], []]);
+
 throws('obcy plik kopii', () => parseBackup('{"a":1}'));
 throws('uszkodzona kopia', () => parseBackup('{"app":"kalorie","version":1,"diary":{"2026-01-01":[{"name":"x"}]}}'));
 eq('dobra kopia', parseBackup(JSON.stringify({ app: 'kalorie', version: 1, settings: { weight: 80 }, diary: { '2026-01-01': [{ meal: 'Obiad', name: 'x', per100, grams: 50 }] } })).diary['2026-01-01'][0].grams, 50);
 const withMeasures = parseBackup(JSON.stringify({ app: 'kalorie', version: 1, diary: { '2026-01-01': [{ meal: 'Obiad', name: 'x', per100, grams: 76, measure: { name: 'kromka', amount: 2 } }] }, products: { a: { name: 'x', per100, measures: [{ name: 'kromka', grams: 38, own: true }] }, b: { name: 'stary', per100 } } }));
 eq('kopia zachowuje miary', [withMeasures.diary['2026-01-01'][0].measure, withMeasures.products.a.measures, withMeasures.products.b.measures], [{ name: 'kromka', amount: 2 }, [{ name: 'kromka', grams: 38, own: true }], undefined]);
+const withSync = parseBackup(JSON.stringify({ app: 'kalorie', version: 1, diary: {}, settings: { autoSend: 0 }, weights: { '2026-01-01': 80, x: 1 }, sync: { intervals: { sent: { '2026-01-01': '{}' }, queue: { '2026-01-02': true }, at: 5 } } }));
+eq('kopia: wagi i wysyłka', [withSync.settings.autoSend, withSync.weights, withSync.sync], [0, { '2026-01-01': 80 }, { intervals: { sent: { '2026-01-01': '' }, queue: { '2026-01-02': true }, at: null } }]);
+const old = parseBackup('{"app":"kalorie","version":1,"diary":{}}');
+eq('stara kopia bez wysyłki', [old.settings.autoSend, old.weights, old.sync], [1, {}, {}]);
 
 document.getElementById('out').textContent = `${failed ? `NIEPOWODZENIA: ${failed}` : `Wszystkie testy przeszły (${out.length})`}\n\n${out.join('\n')}`;
 document.title = failed ? 'BŁĄD' : 'OK';

@@ -9,6 +9,7 @@ Statyczna PWA dla jednej osoby, używana na iPhonie. Czysty HTML, CSS i JavaScri
 | `js/calc.js` | Obliczenia: cele, porcje, miary, rozpoznawanie kodów. Bez DOM i sieci. |
 | `js/store.js` | Stan w `localStorage`, klucz API, kopia zapasowa. |
 | `js/api.js` | Open Food Facts i intervals.icu. |
+| `js/backends.js` | Lista miejsc, do których idą sumy dnia (na razie Intervals.icu). |
 | `js/scanner.js` | Kamera i czytnik zxing-wasm. |
 | `js/foods.js` | Wbudowane produkty bez kodu kreskowego. |
 | `js/app.js` | Ekrany i zdarzenia. |
@@ -31,6 +32,14 @@ Statyczna PWA dla jednej osoby, używana na iPhonie. Czysty HTML, CSS i JavaScri
 - `entry.grams` to jedyna podstawa obliczeń. `entry.measure` (`{ name, amount }`) służy tylko do wyświetlania i edycji.
 - Wpis przechowuje kopię `per100`, więc poprawka produktu nie zmienia historii.
 - `product.measures === undefined` oznacza produkt sprzed wprowadzenia miar (zostaną dociągnięte z bazy). Pusta tablica oznacza, że miar nie ma.
+
+## Jak działa wysyłka
+
+- Wysyłamy sumy dnia, nigdy listę produktów. Nowe miejsce to obiekt w `js/backends.js` i adres w CSP.
+- `state.sync[id]`: `sent` pamięta ostatnio wysłany rekord dnia, a `queue` dni zmienione w aplikacji. Każda zmiana wpisów musi przejść przez `persistDiary()`, inaczej dzień nie wyśle się sam.
+- Automatycznie idą tylko dni z `queue`. Starsze wysyła przycisk, bo nadpisują to, co już jest na koncie.
+- Waga idzie tylko z datą jej zmiany w ustawieniach (`state.weights`), żeby nie udawać codziennego ważenia.
+- W intervals.icu pole liczbowe czyści wartość -1. `null` nic nie zmienia.
 
 ## Pułapki
 

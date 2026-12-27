@@ -116,6 +116,36 @@ export function weekSummary(days, today) {
   };
 }
 
+// --- wysyłka sum dnia -----------------------------------------------------
+
+/**
+ * Sumy jednego dnia do wysłania albo null, gdy nie ma czego wysłać.
+ * `clear` oznacza dzień, z którego usunięto wszystkie wpisy już po wysłaniu.
+ */
+export function dayRecord({ diary, weights }, link, day) {
+  const record = { day };
+  const before = link.sent[day]; // pusty tekst: dzień z kopii, nie wiadomo, co wysłano
+  if (diary[day]?.length) {
+    const v = sumEntries(diary[day]);
+    record.eaten = { kcal: Math.round(v.kcal), protein: round1(v.protein), fat: round1(v.fat), carbs: round1(v.carbs) };
+  } else if (before === '' ? link.queue[day] : /"(eaten|clear)"/.test(before)) {
+    record.clear = true;
+  }
+  if (weights[day] > 0) record.weight = weights[day];
+  return Object.keys(record).length > 1 ? record : null;
+}
+
+/**
+ * Dni, które różnią się od ostatnio wysłanych. Automatycznie idą tylko dni zmienione
+ * w aplikacji (`queue`), a z `all` także starsze. Zaplanowane na przyszłość czekają.
+ */
+export function unsentRecords(state, link, today, all) {
+  const keys = all ? [...Object.keys(state.diary), ...Object.keys(state.weights), ...Object.keys(link.queue)] : Object.keys(link.queue);
+  return [...new Set(keys)].filter((d) => d <= today).sort()
+    .map((d) => dayRecord(state, link, d))
+    .filter((r) => r && link.sent[r.day] !== JSON.stringify(r));
+}
+
 /** Czy kalorie z grubsza zgadzają się z makro (błonnik, alkohol i słodziki dają odchyłki). */
 export function looksWrong(v) {
   const fromMacros = v.protein * 4 + v.carbs * 4 + v.fat * 9;
