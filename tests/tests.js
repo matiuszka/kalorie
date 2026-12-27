@@ -2,6 +2,7 @@ import * as c from '../js/calc.js';
 import { fromOpenFoodFacts, groupActivities, toWellness } from '../js/api.js';
 import { FOODS } from '../js/foods.js';
 import { parseBackup } from '../js/store.js';
+import { VERSION } from '../js/version.js';
 
 const out = [];
 let failed = 0;
@@ -104,6 +105,9 @@ eq('wysyłka: wysłany dzień nie wraca', c.unsentRecords(box, { ...link, sent: 
 const gone = (sent) => c.unsentRecords({ diary: {}, weights: {} }, { sent, queue: { '2026-12-21': true } }, '2026-12-22', false);
 eq('wysyłka: usunięty dzień jest czyszczony', gone({ '2026-12-21': JSON.stringify(auto[0]) }).map(toWellness), [{ id: '2026-12-21', kcalConsumed: -1, carbohydrates: -1, protein: -1, fatTotal: -1 }]);
 eq('wysyłka: niewysłany i już wyczyszczony dzień pomijany', [gone({}), gone({ '2026-12-21': '{"day":"2026-12-21","clear":true}' }), gone({ '2026-12-21': '{"day":"2026-12-21","weight":80}' })], [[], [], []]);
+
+eq('wersja: numer z pliku na serwerze', c.versionIn(await (await fetch('../js/version.js', { cache: 'no-store' })).text()), VERSION);
+eq('wersja: obca strona zamiast pliku', c.versionIn('<!doctype html><title>Zaloguj się do Wi-Fi</title>'), null);
 
 throws('obcy plik kopii', () => parseBackup('{"a":1}'));
 throws('uszkodzona kopia', () => parseBackup('{"app":"kalorie","version":1,"diary":{"2026-01-01":[{"name":"x"}]}}'));

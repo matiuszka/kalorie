@@ -220,3 +220,6 @@ export function amount(text) {
   if (m) return Number(m[3]) ? Number(m[1] || 0) + Number(m[2]) / Number(m[3]) : null;
   return num(t);
 }
+
+/** Numer wydania z treści js/version.js albo null, gdy to coś innego (np. strona logowania do Wi-Fi). */
+export const versionIn = (text) => /\bVERSION = '([^']+)'/.exec(text)?.[1] ?? null;

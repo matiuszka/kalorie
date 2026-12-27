@@ -12,6 +12,10 @@ Prywatny dziennik kalorii na iPhone'a: skaner kodów, miary domowe i treningi do
 
 Ikona i Safari mają osobną pamięć, więc używaj tylko ikony. Usunięcie ikony może skasować dziennik, dlatego co jakiś czas użyj „Zapisz kopię” w Ustawieniach.
 
+## Aktualizacja
+
+Nowe wydanie pobiera się samo przy uruchomieniu z internetem. Gdy aplikacja czekała w tle, po powrocie pokaże „Jest nowa wersja” z przyciskiem „Odśwież”. Dziennik zostaje. Numer wersji jest na dole Ustawień.
+
 ## Co potrafi
 
 - **Skanowanie:** EAN-8, EAN-13, UPC-A oraz QR i DataMatrix w standardzie GS1. Zwykły QR z linkiem reklamowym nie zawiera numeru produktu.

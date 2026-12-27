@@ -1,11 +1,12 @@
 import {
   num, dateKey, shiftDate, estimateBase, activityKcal, targets, entryValues, sumEntries, looksWrong, parseCode,
-  mergeMeasures, amount, weekStart, weekDays, weekSummary, unsentRecords,
+  mergeMeasures, amount, weekStart, weekDays, weekSummary, unsentRecords, versionIn,
 } from './calc.js';
 import { state, save, getKey, setKey, uid, exportJson, parseBackup, replaceState, linkOf } from './store.js';
 import { findProduct, fetchActivities } from './api.js';
 import { BACKENDS } from './backends.js';
 import { FOODS } from './foods.js';
+import { VERSION } from './version.js';
 import { loadReader, readImage, startCamera } from './scanner.js';
 
 const MEALS = ['Śniadanie', 'Obiad', 'Kolacja', 'Przekąski', 'Na treningu'];
@@ -21,6 +22,7 @@ let syncError = '';
 let lastAttempt = 0;
 const sending = new Set(); // id miejsc, do których właśnie wysyłamy
 const sendErrors = {};
+let newVersion = null; // numer wydania z serwera, gdy różni się od uruchomionego
 let camera = null;
 let sheetId = 0; // rośnie przy każdej zmianie okna; chroni przed spóźnionymi odpowiedziami
 
@@ -205,6 +207,10 @@ function render() {
   if (week) renderWeek(); else renderDay();
 }
 
+const updateCard = () => newVersion && h('div', { class: 'update', role: 'status' },
+  h('b', {}, 'Jest nowa wersja'),
+  h('button', { class: 'btn primary', type: 'button', onclick: () => location.reload() }, 'Odśwież'));
+
 function renderDay() {
   const entries = state.diary[day] || [];
   const eaten = sumEntries(entries);
@@ -215,6 +221,7 @@ function renderDay() {
   const left = ready ? t.kcal - eaten.kcal : 0;
 
   $('app').replaceChildren(
+    updateCard() || '',
     viewBar(),
     h('header', { class: 'top' },
       h('button', { class: 'icon', 'aria-label': 'Poprzedni dzień', onclick: () => go(-1) }, '‹'),
@@ -286,6 +293,7 @@ function renderWeek() {
   const balance = s.target && (Math.abs(s.balance) < 0.5 ? 'dokładnie w celu'
     : `${fmt(Math.abs(s.balance))} kcal ${s.balance > 0 ? 'ponad cel' : 'poniżej celu'}`);
   $('app').replaceChildren(...[
+    updateCard(),
     viewBar(),
     h('header', { class: 'top' },
       h('button', { class: 'icon', 'aria-label': 'Poprzedni tydzień', onclick: () => move(-7) }, '‹'),
@@ -853,7 +861,8 @@ function openSettings() {
     h('div', { class: 'two' },
       h('button', { class: 'btn', onclick: exportBackup }, 'Zapisz kopię'),
       h('label', { class: 'btn file' }, 'Wczytaj kopię', h('input', { type: 'file', accept: '.json,application/json', onchange: importBackup }))),
-    h('p', { class: 'muted' }, 'Dane produktów: Open Food Facts, licencja ODbL.')));
+    h('p', { class: 'muted' }, 'Dane produktów: Open Food Facts, licencja ODbL.'),
+    h('p', { class: 'muted num' }, `Wersja aplikacji: ${VERSION}${newVersion ? `. Jest nowsza: ${newVersion}` : ''}.`)));
 }
 
 async function exportBackup() {
@@ -897,6 +906,20 @@ async function importBackup(e) {
 $('manual').addEventListener('click', () => openAdd());
 $('scan').addEventListener('click', () => openScanner());
 
+/** Aplikacja potrafi czekać w tle przez całe wydanie, więc po powrocie porównujemy numer z serwerem. */
+async function checkVersion() {
+  let found;
+  try {
+    const r = await fetch('js/version.js', { cache: 'no-store' });
+    found = r.ok ? versionIn(await r.text()) : null;
+  } catch { return; } // bez internetu sprawdzimy następnym razem
+  if (!found) return;
+  const next = found === VERSION ? null : found;
+  if (next === newVersion) return;
+  newVersion = next;
+  render();
+}
+
 function wake() {
   const now = dateKey();
   if (now !== today) {
@@ -906,6 +929,7 @@ function wake() {
   }
   sync();
   sendChanged();
+  checkVersion();
 }
 
 document.addEventListener('visibilitychange', () => {
@@ -913,11 +937,12 @@ document.addEventListener('visibilitychange', () => {
   else if (camera) sheet.close(); // iOS i tak zatrzymuje kamerę w tle
 });
 
-window.addEventListener('online', sendChanged);
+window.addEventListener('online', () => { sendChanged(); checkVersion(); });
 
 render();
 sync();
 sendChanged();
+checkVersion();
 navigator.storage?.persist?.();
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready)
