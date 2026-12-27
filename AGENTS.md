@@ -13,7 +13,8 @@ Statyczna PWA dla jednej osoby, używana na iPhonie. Czysty HTML, CSS i JavaScri
 | `js/foods.js` | Wbudowane produkty bez kodu kreskowego. |
 | `js/app.js` | Ekrany i zdarzenia. |
 | `sw.js` | Tryb offline. |
-| `tests/tests.js` | Testy uruchamiane w przeglądarce. |
+| `tests/tests.js` | Testy obliczeń uruchamiane w przeglądarce. |
+| `tests/ui.js` | Testy układu: prawdziwe ekrany w ramkach 320–440 px, na zmyślonych danych. |
 
 ## Zasady, których nie wolno złamać
 
@@ -50,10 +51,11 @@ python3 -m http.server 8123 --bind 127.0.0.1
 Testuj pod `127.0.0.1`, nie `localhost`: to osobna pamięć przeglądarki, a pod `localhost` właściciel może mieć swoje dane. Zanim wyczyścisz lub nadpiszesz `localStorage`, sprawdź, co w nim jest.
 
 1. Otwórz http://127.0.0.1:8123/tests/index.html. Tytuł karty musi brzmieć `OK`. Nowa logika w `calc.js` dostaje test.
-2. Przejdź zmieniony ekran w szerokości 375 px, w jasnym i ciemnym motywie. Konsola ma być bez błędów.
-3. Gdy dochodzi plik aplikacji, dopisz go do `SHELL` w `sw.js` i podbij `CACHE`.
-4. Przy zmianie wersji zxing-wasm popraw razem adres i sumy kontrolne w `js/scanner.js` oraz ścieżkę w CSP.
-5. Zaktualizuj README, jeśli zmieniło się coś widocznego dla użytkownika.
+2. Otwórz http://127.0.0.1:8123/tests/ui.html. Tytuł karty też musi brzmieć `OK`. Nowy ekran lub stan dopisz do `SCREENS` w `tests/ui.js`. Jeden ekran obejrzysz przez `?szerokosc=320&ekran=skaner`.
+3. Przejdź zmieniony ekran w szerokości 375 px, w jasnym i ciemnym motywie. Konsola ma być bez błędów.
+4. Gdy dochodzi plik aplikacji, dopisz go do `SHELL` w `sw.js` i podbij `CACHE`.
+5. Przy zmianie wersji zxing-wasm popraw razem adres i sumy kontrolne w `js/scanner.js` oraz ścieżkę w CSP.
+6. Zaktualizuj README, jeśli zmieniło się coś widocznego dla użytkownika.
 
 ## Publikacja
 

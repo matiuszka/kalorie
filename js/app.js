@@ -73,7 +73,7 @@ function dayLabel(key) {
   if (key === shiftDate(today, -1)) return 'Wczoraj';
   if (key === shiftDate(today, 1)) return 'Jutro';
   const [y, m, d] = key.split('-').map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString('pl-PL', { weekday: 'short', day: 'numeric', month: 'long' });
+  return new Date(y, m - 1, d).toLocaleDateString('pl-PL', { weekday: 'short', day: 'numeric', month: 'short' });
 }
 
 function defaultMeal() {
@@ -220,7 +220,7 @@ function renderDay() {
       ? h('div', { class: 'macros' },
         MACROS.map(([k, label]) => macroBar(k, label, eaten[k], t[k], t.trainingCarbs)),
         t.tooLow && h('p', { class: 'warn' }, 'Limity białka i tłuszczu przekraczają cały cel kalorii, więc na węglowodany nic nie zostaje. Obniż limity albo podnieś cel.'))
-      : null,
+      : '', // replaceChildren wypisałoby null jako tekst
     activitySection(acts),
     ...MEALS.map((m) => mealSection(m, entries.filter((e) => e.meal === m))),
     // Wpisy z posiłkiem spoza listy (np. ze starej kopii) nie mogą zniknąć z ekranu.
@@ -445,7 +445,7 @@ function amountPicker(product, start, onchange) {
   fillOptions(same ? known.name : GRAMS);
   box.value = field(same ? start.measure.amount : start.grams);
   return {
-    nodes: [h('div', { class: 'two' }, input, h('label', {}, 'Miara', select)), chips],
+    nodes: [h('div', { class: 'two amount' }, input, h('label', {}, 'Miara', select)), chips],
     read,
     input: box,
     /** Podmienia listę miar; opcjonalnie wybiera jedną z nich. */
@@ -743,9 +743,9 @@ function openSettings() {
   h('details', {}, h('summary', { class: 'link' }, 'Nie wiem ile, policz'),
     h('div', { class: 'stack' },
       h('div', { class: 'two' },
-        h('label', {}, 'Płeć (do wzoru)', h('select', { name: 'sex' }, h('option', { value: 'm' }, 'Mężczyzna'), h('option', { value: 'k' }, 'Kobieta'))),
+        h('label', { class: 'wide' }, 'Płeć (do wzoru)', h('select', { name: 'sex' }, h('option', { value: 'm' }, 'Mężczyzna'), h('option', { value: 'k' }, 'Kobieta'))),
         textInput('Wiek', 'age', ''), textInput('Wzrost (cm)', 'height', ''),
-        h('label', {}, 'Dzień poza treningiem', h('select', { name: 'lifestyle' },
+        h('label', { class: 'wide' }, 'Dzień poza treningiem', h('select', { name: 'lifestyle' },
           h('option', { value: '1.2' }, 'Głównie siedzę'), h('option', { value: '1.35' }, 'Trochę chodzę'), h('option', { value: '1.5' }, 'Pracuję fizycznie')))),
       h('button', {
         class: 'btn', type: 'button', onclick: () => {
@@ -764,7 +764,7 @@ function openSettings() {
   summary,
   h('fieldset', {}, h('legend', {}, 'Treningi z intervals.icu'),
     textInput('Klucz API', 'apiKey', '', {
-      decimal: false, type: 'password', autocapitalize: 'off', spellcheck: false, placeholder: getKey() ? 'Zapisany. Wpisz nowy, aby zmienić' : '',
+      decimal: false, type: 'password', autocapitalize: 'off', spellcheck: false, placeholder: getKey() ? 'Zapisany, możesz zmienić' : '',
       hint: 'Znajdziesz go w intervals.icu: Settings, Developer Settings. Zostaje tylko w tym telefonie.',
     }),
     getKey() && h('button', {
