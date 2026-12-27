@@ -1,5 +1,6 @@
 import * as c from '../js/calc.js';
 import { fromOpenFoodFacts, groupActivities } from '../js/api.js';
+import { FOODS } from '../js/foods.js';
 import { parseBackup } from '../js/store.js';
 
 const out = [];
@@ -55,9 +56,26 @@ eq('OFF: przeliczenie z kJ i braki', fromOpenFoodFacts('1', { product_name: 'X',
 eq('grupowanie aktywności', groupActivities([{ id: 1, name: 'Zwift', type: 'VirtualRide', start_date_local: '2026-12-22T20:39:23', calories: 723 }]),
   { '2026-12-22': [{ id: '1', name: 'Zwift', type: 'VirtualRide', kcal: 723 }] });
 
+eq('porcja z nazwą', c.servingMeasure('1 Cube (5.55 g)', 5.55), { name: 'kostka', grams: 5.6 });
+eq('porcja z kilku sztuk', c.servingMeasure('7 Pieces (29 g)', 29), { name: 'sztuka', grams: 4.1 });
+eq('kromki po polsku', c.servingMeasure('2 kromki (76 g)', 76), { name: 'kromka', grams: 38 });
+eq('porcja bez nazwy', c.servingMeasure('40 g', 40), { name: 'porcja', grams: 40 });
+eq('porcja "1 serving"', c.servingMeasure('1 serving (130 g)', 130), { name: 'porcja', grams: 130 });
+eq('porcja 100 g pominięta', c.servingMeasure('100g', 100), null);
+eq('brak porcji', c.servingMeasure('', null), null);
+eq('własna miara zastępuje', c.mergeMeasures([{ name: 'kromka', grams: 30 }], { name: 'kromka', grams: 38 }), [{ name: 'kromka', grams: 38 }]);
+eq('ilości', ['1,5', '1/2', '½', '1½', '1 1/4', '1/0', 'x', ''].map(c.amount), [1.5, 0.5, 0.5, 1.5, 1.25, null, null, null]);
+eq('OFF: miary', fromOpenFoodFacts('1', { nutriments: {}, serving_size: '2 slices (50 g)', serving_quantity: '50', product_quantity: 500, product_quantity_unit: 'g' }).measures,
+  [{ name: 'plaster', grams: 25 }, { name: 'opakowanie', grams: 500 }]);
+eq('wbudowane: unikalne id', new Set(FOODS.map((f) => f.id)).size, FOODS.length);
+eq('wbudowane: spójne kalorie', FOODS.filter((f) => c.looksWrong(f.per100)).map((f) => f.name), []);
+eq('wbudowane: poprawne miary', FOODS.filter((f) => !f.measures.length || f.measures.some((m) => !(m.grams > 0 && m.grams <= 1000))).map((f) => f.name), []);
+
 throws('obcy plik kopii', () => parseBackup('{"a":1}'));
 throws('uszkodzona kopia', () => parseBackup('{"app":"kalorie","version":1,"diary":{"2026-01-01":[{"name":"x"}]}}'));
 eq('dobra kopia', parseBackup(JSON.stringify({ app: 'kalorie', version: 1, settings: { weight: 80 }, diary: { '2026-01-01': [{ meal: 'Obiad', name: 'x', per100, grams: 50 }] } })).diary['2026-01-01'][0].grams, 50);
+const withMeasures = parseBackup(JSON.stringify({ app: 'kalorie', version: 1, diary: { '2026-01-01': [{ meal: 'Obiad', name: 'x', per100, grams: 76, measure: { name: 'kromka', amount: 2 } }] }, products: { a: { name: 'x', per100, measures: [{ name: 'kromka', grams: 38, own: true }] }, b: { name: 'stary', per100 } } }));
+eq('kopia zachowuje miary', [withMeasures.diary['2026-01-01'][0].measure, withMeasures.products.a.measures, withMeasures.products.b.measures], [{ name: 'kromka', amount: 2 }, [{ name: 'kromka', grams: 38, own: true }], undefined]);
 
 document.getElementById('out').textContent = `${failed ? `NIEPOWODZENIA: ${failed}` : `Wszystkie testy przeszły (${out.length})`}\n\n${out.join('\n')}`;
 document.title = failed ? 'BŁĄD' : 'OK';

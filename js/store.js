@@ -54,6 +54,17 @@ const macros = (v) => {
   return out;
 };
 
+const text = (v, max = 40) => String(v ?? '').trim().slice(0, max);
+
+const measureList = (list) => (Array.isArray(list) ? list : [])
+  .map((m) => ({ name: text(m?.name), grams: num(m?.grams), ...(m?.own ? { own: true } : {}) }))
+  .filter((m) => m.name && m.grams > 0);
+
+const usedMeasure = (m) => {
+  const n = num(m?.amount);
+  return isObj(m) && text(m.name) && n > 0 ? { name: text(m.name), amount: n } : undefined;
+};
+
 export function parseBackup(text) {
   let d;
   try { d = JSON.parse(text); } catch { throw new Error('To nie jest plik kopii zapasowej.'); }
@@ -73,7 +84,7 @@ export function parseBackup(text) {
       const grams = num(e?.grams);
       if (!total && !(per100 && grams !== null)) throw new Error('Kopia jest uszkodzona.');
       const common = { id: uid(), meal: String(e.meal), name: String(e.name) };
-      return total ? { ...common, total } : { ...common, per100, grams, productId: String(e.productId ?? '') };
+      return total ? { ...common, total } : { ...common, per100, grams, productId: String(e.productId ?? ''), measure: usedMeasure(e.measure) };
     });
   }
   for (const [id, p] of Object.entries(isObj(d.products) ? d.products : {})) {
@@ -81,7 +92,9 @@ export function parseBackup(text) {
     if (!per100) continue;
     out.products[id] = {
       id, name: String(p.name), brand: String(p.brand ?? ''), per100,
-      grams: num(p.grams), lastUsed: num(p.lastUsed) ?? 0,
+      grams: num(p.grams), lastUsed: num(p.lastUsed) ?? 0, measure: usedMeasure(p.measure),
+      // Brak pola oznacza produkt sprzed wprowadzenia miar: zostaną dociągnięte z bazy.
+      ...(Array.isArray(p.measures) ? { measures: measureList(p.measures) } : {}),
     };
   }
   for (const [day, list] of Object.entries(isObj(d.activities) ? d.activities : {})) {

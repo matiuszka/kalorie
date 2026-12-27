@@ -1,8 +1,10 @@
 import {
   num, dateKey, shiftDate, estimateBase, activityKcal, targets, entryValues, sumEntries, looksWrong, parseCode,
+  mergeMeasures, amount,
 } from './calc.js';
 import { state, save, getKey, setKey, uid, exportJson, parseBackup, replaceState } from './store.js';
 import { findProduct, fetchActivities } from './api.js';
+import { FOODS } from './foods.js';
 import { loadReader, readImage, startCamera } from './scanner.js';
 
 const MEALS = ['Śniadanie', 'Obiad', 'Kolacja', 'Przekąski', 'Na treningu'];
@@ -66,6 +68,12 @@ function defaultMeal() {
   if (hour < 17) return MEALS[1];
   return hour < 22 ? MEALS[2] : MEALS[3];
 }
+
+const portionText = (e) => (e.measure
+  ? `${fmt(e.measure.amount, 2)} × ${e.measure.name} (${fmt(e.grams)} g)` : `${fmt(e.grams, 1)} g`);
+
+/** Produkt użytkownika albo z wbudowanej listy. */
+const findKnown = (id) => state.products[id] || FOODS.find((p) => p.id === id);
 
 const configured = () => state.settings.weight > 0 && state.settings.baseKcal > 0;
 
@@ -234,7 +242,7 @@ function mealSection(meal, entries) {
       return h('button', { class: 'item', onclick: () => openEntry(e) },
         h('span', { class: 'grow' }, e.name,
           h('span', { class: 'muted num' },
-            `${e.total ? '' : `${fmt(e.grams, 1)} g, `}B ${fmt(v.protein)}, T ${fmt(v.fat)}, W ${fmt(v.carbs)}`)),
+            `${e.total ? '' : `${portionText(e)}, `}B ${fmt(v.protein)}, T ${fmt(v.fat)}, W ${fmt(v.carbs)}`)),
         h('span', { class: 'kcal num' }, `${fmt(v.kcal)} kcal`));
     })));
 }
@@ -268,19 +276,25 @@ async function sync(manual = false) {
 
 // --- dodawanie jedzenia ---------------------------------------------------
 
+/** Bez wielkich liter i polskich znaków, żeby „jablko” znalazło „Jabłko”. */
+const plain = (s) => s.toLocaleLowerCase('pl').replaceAll('ł', 'l').normalize('NFD').replace(/\p{M}/gu, '');
+
 function openAdd(meal = defaultMeal()) {
   const list = h('div', { class: 'list' });
   const show = (query) => {
-    const words = query.toLocaleLowerCase('pl').split(/\s+/).filter(Boolean);
-    const found = Object.values(state.products)
-      .filter((p) => words.every((w) => `${p.name} ${p.brand}`.toLocaleLowerCase('pl').includes(w)))
-      .sort((a, b) => b.lastUsed - a.lastUsed).slice(0, 40);
+    const words = plain(query).split(/\s+/).filter(Boolean);
+    const matches = (p) => words.every((w) => plain(`${p.name} ${p.brand || ''}`).includes(w));
+    // Najpierw Twoje produkty, potem wbudowane, których jeszcze nie używasz.
+    const found = [
+      ...Object.values(state.products).filter(matches).sort((a, b) => b.lastUsed - a.lastUsed),
+      ...FOODS.filter((p) => !state.products[p.id] && matches(p)),
+    ].slice(0, words.length ? 40 : 100);
     list.replaceChildren(...(found.length
       ? found.map((p) => h('button', { class: 'item', type: 'button', onclick: () => openPortion(p, meal) },
         h('span', { class: 'grow' }, p.name, p.brand && h('span', { class: 'muted' }, p.brand)),
         h('span', { class: 'num muted' }, `${fmt(p.per100.kcal)} kcal/100 g`)))
       : [h('p', { class: 'empty muted' }, words.length
-        ? 'Nie masz takiego produktu. Wpisz go ręcznie albo zeskanuj kod.'
+        ? 'Nie ma takiego produktu. Wpisz go ręcznie albo zeskanuj kod.'
         : 'Tu pojawią się produkty, które zeskanujesz lub wpiszesz.')]));
   };
   show('');
@@ -288,38 +302,155 @@ function openAdd(meal = defaultMeal()) {
     h('div', { class: 'two' },
       h('button', { class: 'btn', onclick: () => openProductForm({}, meal) }, 'Wpisz ręcznie'),
       h('button', { class: 'btn primary', onclick: () => openScanner(meal) }, 'Skanuj kod')),
-    textInput('Szukaj w moich produktach', 'q', '', { decimal: false, type: 'search', oninput: (e) => show(e.target.value) }),
+    textInput('Szukaj produktu', 'q', '', { decimal: false, type: 'search', oninput: (e) => show(e.target.value) }),
     list));
 }
 
-function openPortion(product, meal = defaultMeal()) {
+/** Pola ilości i miary. Zwraca { nodes, read }, gdzie read() daje { grams, measure } albo null. */
+function amountPicker(product, start, onchange) {
+  let measures = product.measures || [];
+  const GRAMS = '';
+  const input = textInput('Ile', 'amount', '', { oninput: () => onchange(), onfocus: (e) => e.target.select() });
+  const box = input.querySelector('input');
+  const select = h('select', { name: 'measure' });
+  const chips = h('div', { class: 'chips' }, [['½', 0.5], ['1', 1], ['1½', 1.5], ['2', 2], ['3', 3]].map(([label, n]) => h('button', {
+    class: 'btn', type: 'button', onclick: () => { box.value = field(n); onchange(); },
+  }, label)));
+  const fillOptions = (chosen) => {
+    select.replaceChildren(
+      h('option', { value: GRAMS }, 'g / ml'),
+      ...measures.map((m) => h('option', { value: m.name }, `${m.name} (${fmt(m.grams, 1)} g)`)),
+    );
+    select.value = measures.some((m) => m.name === chosen) ? chosen : GRAMS;
+    chips.hidden = select.value === GRAMS;
+  };
+  const read = () => {
+    const n = amount(box.value);
+    if (!(n > 0)) return null;
+    const m = measures.find((x) => x.name === select.value);
+    return m ? { grams: n * m.grams, measure: { name: m.name, amount: n } } : { grams: n, measure: undefined };
+  };
+  let previous = null;
+  select.addEventListener('focus', () => { previous = read(); });
+  select.addEventListener('change', () => {
+    chips.hidden = select.value === GRAMS;
+    // Przy przejściu na gramy zostaje ta sama waga, a przy wyborze miary zaczynamy od jednej.
+    box.value = select.value === GRAMS ? field(previous?.grams ?? 100) : '1';
+    previous = read();
+    onchange();
+  });
+  // Miara mogła zostać usunięta albo zmieniona, wtedy pokazujemy zapisane gramy.
+  const known = measures.find((m) => m.name === start.measure?.name);
+  const same = known && Math.abs(known.grams * start.measure.amount - start.grams) < 0.6;
+  fillOptions(same ? known.name : GRAMS);
+  box.value = field(same ? start.measure.amount : start.grams);
+  return {
+    nodes: [h('div', { class: 'two' }, input, h('label', {}, 'Miara', select)), chips],
+    read,
+    input: box,
+    /** Podmienia listę miar; opcjonalnie wybiera jedną z nich. */
+    update(list, choose) {
+      const chosen = select.value;
+      measures = list;
+      fillOptions(choose ?? chosen);
+      if (choose) box.value = '1';
+      onchange();
+    },
+  };
+}
+
+/** Od czego zacząć: ostatnie użycie, potem pierwsza miara, a na końcu 100 g. */
+function startingAmount(product) {
+  if (product.lastUsed && product.grams) return { grams: product.grams, measure: product.measure };
+  const m = product.measures?.find((x) => x.name !== 'opakowanie');
+  return m ? { grams: m.grams, measure: { name: m.name, amount: 1 } } : { grams: product.grams || 100 };
+}
+
+function openPortion(source, meal = defaultMeal(), startWith = null) {
+  const product = { ...source };
   const preview = h('div', { class: 'preview num' });
-  const show = (grams) => {
-    const v = entryValues({ per100: product.per100, grams: Math.max(0, num(grams) ?? 0) });
+  const weight = h('p', { class: 'muted num' });
+  const show = () => {
+    const got = picker.read();
+    const v = entryValues({ per100: product.per100, grams: got?.grams ?? 0 });
     preview.replaceChildren(...[['kcal', 'kcal'], ...MACROS].map(([k, label]) => h('div', {},
       h('b', {}, fmt(v[k], k === 'kcal' ? 0 : 1)), h('span', { class: 'muted' }, k === 'carbs' ? 'Węgle' : label))));
+    weight.textContent = got?.measure ? `Razem ${fmt(got.grams, 1)} g` : '';
   };
-  const start = field(product.grams || 100);
-  show(start);
-  openSheet(product.name, form((f) => {
-    const grams = num(f.grams.value);
-    if (!(grams > 0)) { f.grams.focus(); toast('Wpisz, ile gramów.'); return; }
-    const saved = { ...product, grams, lastUsed: Date.now() };
-    state.products[product.id] = saved;
+  const picker = amountPicker(product, startWith || startingAmount(product), () => show());
+  show();
+  const own = h('div', { class: 'stack' });
+  const id = openSheet(product.name, form((f) => {
+    const got = picker.read();
+    if (!got) { picker.input.focus(); toast('Wpisz ilość większą od zera.'); return; }
+    state.products[product.id] = { ...product, ...got, lastUsed: Date.now() };
     (state.diary[day] ||= []).push({
-      id: uid(), meal: f.meal.value, name: product.name, grams, per100: product.per100, productId: product.id,
+      id: uid(), meal: f.meal.value, name: product.name, ...got, per100: product.per100, productId: product.id,
     });
     if (persist()) { sheet.close(); toast(`Dodano: ${product.name}`); }
     render();
   },
   product.brand && h('p', { class: 'muted' }, product.brand),
-  preview,
+  product.approx && h('p', { class: 'muted' }, 'Wartości orientacyjne z bazy USDA.'),
+  preview, weight,
   looksWrong(product.per100) && h('p', { class: 'warn' }, 'Kalorie nie zgadzają się z makroskładnikami. Porównaj dane z etykietą.'),
-  h('div', { class: 'two' },
-    textInput('Ile gramów (lub ml)', 'grams', start, { oninput: (e) => show(e.target.value), onfocus: (e) => e.target.select() }),
-    mealSelect(meal)),
-  h('button', { class: 'btn primary' }, day === today ? 'Dodaj' : `Dodaj (${dayLabel(day)})`),
-  h('button', { class: 'link', type: 'button', onclick: () => openProductForm(product, meal) }, 'Popraw dane produktu')));
+  ...picker.nodes,
+  mealSelect(meal),
+  h('button', { class: 'btn primary' }, day === today ? 'Dodaj' : `Dodaj (${dayLabel(day)})`)),
+  own,
+  h('button', { class: 'link', type: 'button', onclick: () => openProductForm(product, meal) }, 'Popraw dane produktu'));
+
+  const setMeasures = (list, choose) => {
+    product.measures = list;
+    // Miarę zapamiętujemy od razu, nawet jeśli produkt nie trafi teraz do dziennika.
+    state.products[product.id] = { ...(state.products[product.id] || { ...product, lastUsed: 0 }), measures: list };
+    if (!persist()) return;
+    picker.update(list, choose);
+    drawOwn();
+  };
+  const drawOwn = () => own.replaceChildren(measureEditor(product.measures || [], setMeasures));
+  drawOwn();
+
+  // Produkty zapisane przed wprowadzeniem miar: dociągamy porcję i opakowanie w tle.
+  if (!product.measures && /^\d+$/.test(product.id)) {
+    findProduct(product.id).then((p) => {
+      const list = mergeMeasures(p?.measures || [], product.measures || []);
+      if (state.products[product.id]) { state.products[product.id].measures = list; save(); }
+      if (id !== sheetId) return;
+      product.measures = list;
+      picker.update(list);
+      drawOwn();
+    }).catch(() => {}); // bez internetu zostają gramy i własne miary
+  }
+}
+
+function measureEditor(measures, onsave) {
+  const name = textInput('Nazwa', 'measureName', '', { decimal: false, placeholder: 'np. kromka' });
+  name.querySelector('input').setAttribute('list', 'measure-names');
+  const total = textInput('Waga na wadze (g)', 'measureTotal', '');
+  const count = textInput('Ile sztuk ważysz', 'measureCount', '1');
+  const val = (label) => label.querySelector('input').value;
+  return h('details', {}, h('summary', { class: 'link' }, 'Własne miary: kromka, sztuka, łyżka…'),
+    h('form', {
+      class: 'stack', noValidate: true, onsubmit: (e) => {
+        e.preventDefault();
+        const label = val(name).trim().toLocaleLowerCase('pl').slice(0, 40);
+        const grams = num(val(total)) / num(val(count));
+        if (!label) { name.querySelector('input').focus(); toast('Wpisz nazwę miary.'); return; }
+        if (!(num(val(total)) > 0) || !(num(val(count)) > 0)) { toast('Wpisz wagę i liczbę sztuk.'); return; }
+        onsave(mergeMeasures(measures, { name: label, grams: Math.round(grams * 10) / 10 || 0.1, own: true }), label);
+        toast(`Zapisano: ${label} = ${fmt(grams, 1)} g`);
+      },
+    },
+    h('p', { class: 'muted' }, 'Zważ np. 5 kromek naraz, a policzę wagę jednej.'),
+    name, h('div', { class: 'two' }, total, count),
+    h('datalist', { id: 'measure-names' }, ['kromka', 'sztuka', 'plaster', 'kostka', 'łyżka', 'łyżeczka', 'szklanka', 'garść', 'porcja', 'bidon', 'miarka'].map((v) => h('option', { value: v }))),
+    h('button', { class: 'btn' }, 'Zapisz miarę')),
+    measures.length > 0 && h('div', { class: 'list measures' }, measures.map((m) => h('div', { class: 'item' },
+      h('span', { class: 'grow' }, m.name), h('span', { class: 'num muted' }, `${fmt(m.grams, 1)} g`),
+      h('button', {
+        class: 'icon', type: 'button', 'aria-label': `Usuń miarę ${m.name}`, onclick: () => onsave(measures.filter((x) => x !== m)),
+      }, '×')))));
 }
 
 /** Nowy produkt (na 100 g, zapamiętany) albo jednorazowy wpis (za całą porcję). */
@@ -344,9 +475,10 @@ function openProductForm(product, meal = defaultMeal(), notice = '') {
     }
     const sum = values.protein + values.fat + values.carbs;
     if (sum > 105) { toast('Makroskładniki przekraczają 100 g na 100 g produktu. Sprawdź wartości.'); return; }
+    const { approx, ...kept } = product; // po poprawce to już dane użytkownika, nie orientacyjne
     const saved = {
-      id: product.id || `own-${uid()}`, name, brand: f.brand.value.trim(), per100: values,
-      grams: product.grams || null, lastUsed: Date.now(),
+      ...kept, id: product.id || `own-${uid()}`, name, brand: f.brand.value.trim(), per100: values,
+      lastUsed: product.lastUsed || 0, measures: product.measures || [],
     };
     state.products[saved.id] = saved;
     if (persist()) openPortion(saved, meal);
@@ -448,21 +580,23 @@ async function openScanner(meal = defaultMeal()) {
 
 function openEntry(entry) {
   const list = state.diary[day];
+  const measures = findKnown(entry.productId)?.measures;
+  const picker = entry.total ? null : amountPicker({ measures }, entry, () => {});
   openSheet(entry.name, form((f) => {
     if (entry.total) {
       const v = readMacros(f);
       if (!v) return;
       entry.total = v;
     } else {
-      const grams = num(f.grams.value);
-      if (!(grams > 0)) { f.grams.focus(); toast('Wpisz, ile gramów.'); return; }
-      entry.grams = grams;
+      const got = picker.read();
+      if (!got) { picker.input.focus(); toast('Wpisz ilość większą od zera.'); return; }
+      Object.assign(entry, got);
     }
     entry.meal = f.meal.value;
     if (persist()) sheet.close();
     render();
   },
-  entry.total ? macroInputs(entry.total) : textInput('Ile gramów (lub ml)', 'grams', field(entry.grams)),
+  ...(entry.total ? [macroInputs(entry.total)] : picker.nodes),
   mealSelect(entry.meal),
   h('button', { class: 'btn primary' }, 'Zapisz'),
   h('button', {

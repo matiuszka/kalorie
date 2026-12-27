@@ -1,4 +1,4 @@
-import { num } from './calc.js';
+import { num, servingMeasure, mergeMeasures } from './calc.js';
 
 async function get(url, options = {}) {
   const ctrl = new AbortController();
@@ -14,7 +14,8 @@ async function get(url, options = {}) {
 
 /** Zwraca produkt albo null, gdy bazy nie ma. Brakujące wartości mają null. */
 export async function findProduct(code) {
-  const fields = 'product_name,product_name_pl,brands,nutriments,serving_quantity';
+  // product_quantity przychodzi tylko razem z quantity, z którego baza je wylicza.
+  const fields = 'product_name,product_name_pl,brands,nutriments,serving_size,serving_quantity,quantity,product_quantity,product_quantity_unit';
   const res = await get(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json?fields=${fields}`);
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(`Baza produktów zwróciła błąd ${res.status}.`);
@@ -40,8 +41,17 @@ export function fromOpenFoodFacts(code, p) {
       fat: val('fat_100g'),
       carbs: val('carbohydrates_100g'),
     },
-    grams: num(p.serving_quantity) || null,
+    measures: productMeasures(p),
   };
+}
+
+function productMeasures(p) {
+  const pack = num(p.product_quantity);
+  const packOk = pack > 0 && pack <= 5000 && ['g', 'ml', undefined, null, ''].includes(p.product_quantity_unit);
+  return mergeMeasures(
+    servingMeasure(p.serving_size, num(p.serving_quantity)),
+    packOk ? { name: 'opakowanie', grams: Math.round(pack * 10) / 10 } : null,
+  );
 }
 
 /** Aktywności z intervals.icu (te same co w Stravie). "0" oznacza właściciela klucza. */

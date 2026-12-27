@@ -1,12 +1,12 @@
 // Własne pliki: najpierw sieć, a bez internetu kopia. Skaner (przypięta wersja): najpierw kopia.
 // Zapytań do intervals.icu i Open Food Facts nie zapisujemy.
-const CACHE = 'kalorie-1';
-const SHELL = ['./', 'css/app.css', 'js/app.js', 'js/calc.js', 'js/store.js', 'js/api.js', 'js/scanner.js',
+const CACHE = 'kalorie-2';
+const SHELL = ['./', 'css/app.css', 'js/app.js', 'js/calc.js', 'js/store.js', 'js/api.js', 'js/scanner.js', 'js/foods.js',
   'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png'];
 const LIB = 'https://cdn.jsdelivr.net/npm/zxing-wasm@';
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
@@ -26,7 +26,8 @@ self.addEventListener('fetch', (e) => {
   if (request.url.startsWith(LIB)) {
     e.respondWith(caches.match(request.url).then((hit) => hit || fetch(request).then((r) => store(request.url, r))));
   } else if (request.url.startsWith(self.registration.scope)) {
-    e.respondWith(fetch(request).then((r) => store(request, r))
+    // no-cache: zawsze pytamy serwer o świeżą wersję, inaczej po aktualizacji mieszają się stare i nowe pliki.
+    e.respondWith(fetch(request, { cache: 'no-cache' }).then((r) => store(request, r))
       .catch(async () => (await caches.match(request, { ignoreSearch: true })) || Response.error()));
   }
 });

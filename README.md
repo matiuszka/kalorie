@@ -1,6 +1,24 @@
 # Kalorie
 
-Prywatny dziennik kalorii na iPhone'a: skaner kodów, ręczne wpisy i treningi doliczane automatycznie.
+Prywatny dziennik kalorii na iPhone'a: skaner kodów, miary domowe i treningi doliczane automatycznie.
+
+**Aplikacja:** https://matiuszka.github.io/kalorie/
+
+## Instalacja na iPhonie
+
+1. Otwórz adres w Safari i wybierz Udostępnij → „Dodaj do ekranu początkowego”.
+2. Uruchom aplikację z ikony i otwórz **Ustawienia**: waga, kalorie na dzień bez treningu, limity białka i tłuszczu.
+3. Wklej klucz API z intervals.icu (Settings → Developer Settings), jeśli chcesz doliczać treningi.
+
+Ikona i Safari mają osobną pamięć, więc używaj tylko ikony. Usunięcie ikony może skasować dziennik, dlatego co jakiś czas użyj „Zapisz kopię” w Ustawieniach.
+
+## Co potrafi
+
+- **Skanowanie:** EAN-8, EAN-13, UPC-A oraz QR i DataMatrix w standardzie GS1. Zwykły QR z linkiem reklamowym nie zawiera numeru produktu.
+- **Miary:** porcja i całe opakowanie z bazy, a do tego własne, np. kromka, sztuka lub łyżka. Można zważyć kilka sztuk naraz, a aplikacja policzy wagę jednej.
+- **Wpisy ręczne:** na 100 g (produkt zostaje zapamiętany) albo za całą porcję.
+- **Treningi:** z ostatnich 14 dni, po otwarciu aplikacji i po powrocie do niej (nie częściej niż co 5 minut) oraz po „Odśwież”. Każdy można odznaczyć.
+- **Offline:** dziennik i zapisane produkty działają bez internetu.
 
 ## Jak liczy
 
@@ -8,24 +26,20 @@ Prywatny dziennik kalorii na iPhone'a: skaner kodów, ręczne wpisy i treningi d
 - Białko i tłuszcz mają limit w g/kg masy ciała. Trening go nie zmienia.
 - Węglowodany dostają całą resztę, więc każde 100 kcal z treningu to do 25 g węglowodanów więcej.
 
-## Skąd są dane
+## Dane i prywatność
 
-- **Produkty:** [Open Food Facts](https://world.openfoodfacts.org) (licencja ODbL). Brakujący produkt wpisuje się raz z etykiety, a potem skan go rozpoznaje.
-- **Treningi:** intervals.icu, ostatnie 14 dni, przy otwarciu aplikacji i po powrocie do niej (nie częściej niż co 5 minut) oraz po „Odśwież”.
-- **Kody:** EAN-8, EAN-13, UPC-A oraz QR i DataMatrix w standardzie GS1. Zwykły QR z linkiem reklamowym nie zawiera numeru produktu.
+- Produkty pochodzą z [Open Food Facts](https://world.openfoodfacts.org) (licencja ODbL). Trafia tam tylko numer kodu.
+- Treningi pochodzą z [intervals.icu](https://intervals.icu).
+- Dziennik i klucz API są tylko w pamięci przeglądarki telefonu. Klucza nie ma w repo ani w kopii zapasowej.
 
-## Prywatność
+## Uruchomienie lokalne
 
-Dziennik i klucz API są tylko w pamięci przeglądarki telefonu (`localStorage`). Klucza nie ma w repo ani w kopii zapasowej. Do Open Food Facts trafia tylko numer kodu.
-
-## Praca nad kodem
-
-Czysty HTML, CSS i JavaScript, bez budowania i instalowania zależności.
+Nie ma budowania ani zależności do instalowania:
 
 ```bash
 python3 -m http.server 8123 --bind 127.0.0.1
 ```
 
-Aplikacja: http://localhost:8123, testy: http://localhost:8123/tests/
+Aplikacja: http://localhost:8123/, testy: http://localhost:8123/tests/index.html
 
-Czytnik kodów to [zxing-wasm](https://github.com/Sec-ant/zxing-wasm) 3.1.9 z jsDelivr. Przy zmianie wersji trzeba poprawić adres i sumy kontrolne w `js/scanner.js` oraz adres w CSP w `index.html`. Po zmianie listy plików aplikacji podbij `CACHE` w `sw.js`.
+Zasady pracy nad kodem, także dla agentów AI, są w [AGENTS.md](AGENTS.md).

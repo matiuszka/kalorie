@@ -1,0 +1,60 @@
+# Zasady pracy nad projektem
+
+Statyczna PWA dla jednej osoby, używana na iPhonie. Czysty HTML, CSS i JavaScript (moduły ES), bez Node, budowania i frameworków. Interfejs, komentarze, dokumentacja i opisy commitów są po polsku.
+
+## Mapa kodu
+
+| Plik | Rola |
+|---|---|
+| `js/calc.js` | Obliczenia: cele, porcje, miary, rozpoznawanie kodów. Bez DOM i sieci. |
+| `js/store.js` | Stan w `localStorage`, klucz API, kopia zapasowa. |
+| `js/api.js` | Open Food Facts i intervals.icu. |
+| `js/scanner.js` | Kamera i czytnik zxing-wasm. |
+| `js/foods.js` | Wbudowane produkty bez kodu kreskowego. |
+| `js/app.js` | Ekrany i zdarzenia. |
+| `sw.js` | Tryb offline. |
+| `tests/tests.js` | Testy uruchamiane w przeglądarce. |
+
+## Zasady, których nie wolno złamać
+
+1. **Repo jest publiczne.** Żadnych kluczy, identyfikatorów sportowca, wagi, dziennika ani innych danych osobistych w kodzie, testach, zrzutach i commitach.
+2. **Dziennik użytkownika jest tylko w telefonie i nie da się go odtworzyć.** Zmiany kształtu danych muszą czytać stare dane: nowe pola są opcjonalne, a klucz `kalorie:v1` zostaje. Nowe pole we wpisie lub produkcie dodaj też w `parseBackup` i w teście kopii.
+3. **Klucz intervals.icu** nie trafia do kopii zapasowej, adresu URL ani logów.
+4. **Teksty z zewnątrz** (nazwy produktów i aktywności) wstawiaj tylko przez `h()`. Nigdy `innerHTML`.
+5. **CSP w `index.html`** jest celowo ścisłe. Nowy adres sieciowy dopisz jako możliwie wąską ścieżkę. Style i skrypty inline są zablokowane.
+6. **Wartości odżywcze** pochodzą ze sprawdzonego źródła, nigdy z pamięci modelu.
+
+## Jak liczone są cele
+
+- Białko i tłuszcz to stały limit w g/kg. Węglowodany dostają całą resztę kalorii, razem z treningiem.
+- `entry.grams` to jedyna podstawa obliczeń. `entry.measure` (`{ name, amount }`) służy tylko do wyświetlania i edycji.
+- Wpis przechowuje kopię `per100`, więc poprawka produktu nie zmienia historii.
+- `product.measures === undefined` oznacza produkt sprzed wprowadzenia miar (zostaną dociągnięte z bazy). Pusta tablica oznacza, że miar nie ma.
+
+## Pułapki
+
+- Zdarzenie `close` okna `<dialog>` przychodzi z opóźnieniem. Po operacji asynchronicznej porównaj `sheetId`, zanim zmienisz okno.
+- Safari na iPhonie nie ma `BarcodeDetector`, a kamera działa tylko przez HTTPS lub na localhost.
+- Pola liczbowe mają `type="text"` i `inputmode="decimal"`, bo użytkownik wpisuje przecinek. Czytaj je przez `num()` lub `amount()`.
+- Pola formularza muszą mieć czcionkę co najmniej 16 px, inaczej iOS powiększa stronę.
+- Daty licz lokalnie przez `dateKey` i `shiftDate`, nie przez `toISOString`.
+- Open Food Facts zwraca `product_quantity` tylko wtedy, gdy w `fields` jest też `quantity`. Zmianę listy pól sprawdź na żywym API, bo testy tego nie wykryją.
+- Treningi pobieramy z intervals.icu zamiast ze Stravy: kalorie są te same, a nie trzeba OAuth ani sekretu aplikacji. Aktywności, które intervals.icu ma ze Stravy, mogą przyjść bez kalorii.
+
+## Zmiana i sprawdzenie
+
+```bash
+python3 -m http.server 8123 --bind 127.0.0.1
+```
+
+Testuj pod `127.0.0.1`, nie `localhost`: to osobna pamięć przeglądarki, a pod `localhost` właściciel może mieć swoje dane. Zanim wyczyścisz lub nadpiszesz `localStorage`, sprawdź, co w nim jest.
+
+1. Otwórz http://127.0.0.1:8123/tests/index.html. Tytuł karty musi brzmieć `OK`. Nowa logika w `calc.js` dostaje test.
+2. Przejdź zmieniony ekran w szerokości 375 px, w jasnym i ciemnym motywie. Konsola ma być bez błędów.
+3. Gdy dochodzi plik aplikacji, dopisz go do `SHELL` w `sw.js` i podbij `CACHE`.
+4. Przy zmianie wersji zxing-wasm popraw razem adres i sumy kontrolne w `js/scanner.js` oraz ścieżkę w CSP.
+5. Zaktualizuj README, jeśli zmieniło się coś widocznego dla użytkownika.
+
+## Publikacja
+
+GitHub Pages publikuje gałąź `main` od razu po wypchnięciu, więc push do `main` to wydanie. Pracuj na gałęzi i publikuj dopiero po testach oraz za zgodą właściciela.

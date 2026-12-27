@@ -105,3 +105,42 @@ export function parseCode(text) {
   if (code.length === 12) return `0${code}`;
   return code;
 }
+
+// --- miary (kromka, sztuka, opakowanie…) ----------------------------------
+
+// Nazwy porcji spotykane w Open Food Facts. Klucz to początek słowa.
+const UNIT_WORDS = [
+  [/^(krom|slice of bread)/, 'kromka'], [/^(plast|slice|scheibe|tranche)/, 'plaster'],
+  [/^(kost|cube|square|carr|riegelst)/, 'kostka'], [/^(szt|piece|pcs?$|st(ü|u)ck|unit|biscuit|cookie|ciast|wrap|tortill|bun|roll|buł)/, 'sztuka'],
+  [/^(baton|bar$|bars$|riegel)/, 'baton'], [/^(łyżecz|teaspoon|tsp)/, 'łyżeczka'], [/^(łyż|tablespoon|tbsp)/, 'łyżka'],
+  [/^(szklan|glass|cup)/, 'szklanka'], [/^(butel|bottle)/, 'butelka'], [/^(pusz|can$)/, 'puszka'], [/^(garś|handful)/, 'garść'],
+];
+
+const round1 = (n) => Math.round(n * 10) / 10;
+
+/** "7 Pieces (29 g)" i 29 → sztuka 4,1 g. Bez rozpoznanego słowa → porcja 29 g. */
+export function servingMeasure(text, grams) {
+  if (!(grams > 0) || grams > 2000) return null;
+  const m = String(text ?? '').toLocaleLowerCase('pl').trim()
+    .match(/^(\d+(?:[.,]\d+)?)?\s*([\p{L}][\p{L} ]*)/u);
+  const name = m && UNIT_WORDS.find(([re]) => re.test(m[2]))?.[1];
+  const count = m?.[1] ? num(m[1]) : 1;
+  if (name && count > 0) return { name, grams: round1(grams / count) };
+  // "Porcja 100 g" nic nie wnosi, bo i tak można wpisać gramy.
+  return grams === 100 ? null : { name: 'porcja', grams: round1(grams) };
+}
+
+/** Lista miar bez powtórzeń nazw; późniejsze (własne) zastępują wcześniejsze. */
+export function mergeMeasures(...lists) {
+  const byName = new Map();
+  for (const m of lists.flat()) if (m && m.name && m.grams > 0) byName.set(m.name, m);
+  return [...byName.values()];
+}
+
+/** Ilość z pola: "1,5", "1/2", "½", "1 ½". */
+export function amount(text) {
+  const t = String(text ?? '').trim().replace('½', ' 1/2').replace('¼', ' 1/4').replace('¾', ' 3/4').trim();
+  const m = t.match(/^(?:(\d+)\s+)?(\d+)\/(\d+)$/);
+  if (m) return Number(m[3]) ? Number(m[1] || 0) + Number(m[2]) / Number(m[3]) : null;
+  return num(t);
+}
