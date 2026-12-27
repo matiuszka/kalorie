@@ -26,7 +26,7 @@ const activities = [
   { id: '1', name: 'Zwift - Climb Portal: Col du Tourmalet at 100% Elevation in Watopia', type: 'VirtualRide', kcal: 1723 },
   { id: '2', name: 'Spacer', type: 'Walk', kcal: null },
 ];
-const days = (value) => ({ '2026-09-30': value, '2026-09-27': value });
+const days = (value) => Object.fromEntries(['2026-09-30', '2026-09-29', '2026-09-28', '2026-09-27'].map((d) => [d, value]));
 const full = { version: 1, settings, products, diary: days(meals), activities: days(activities), excluded: {} };
 const over = { ...full, settings: { ...settings, baseKcal: 1500 }, activities: {}, diary: days([...meals, ...meals.map((e) => ({ ...e, id: `${e.id}2` }))]) };
 
@@ -41,6 +41,10 @@ const SCREENS = [
   { name: 'ponad limit', data: over },
   { name: 'limity większe niż cel', data: { ...full, settings: { ...settings, baseKcal: 900 }, activities: {} } },
   { name: 'błąd pobierania treningów', data: full, key: 'atrapa', network: () => new Response('', { status: 401 }) },
+  { name: 'tydzień', data: full, open: (p) => p.click('Tydzień') },
+  { name: 'tydzień ponad limit', data: over, open: (p) => p.click('Tydzień') },
+  { name: 'tydzień na przełomie miesięcy', data: full, open: (p) => { p.click('Tydzień'); for (let i = 0; i < 4; i += 1) p.click('Poprzedni tydzień'); } },
+  { name: 'tydzień, pusto', data: null, open: (p) => p.click('Tydzień') },
   { name: 'dodaj jedzenie', data: full, open: (p) => p.click('#manual') },
   { name: 'dodaj jedzenie, pusto', data: null, open: (p) => p.click('#manual') },
   { name: 'porcja z miarą', data: full, open: (p) => pickProduct(p, LONG) },
@@ -184,7 +188,7 @@ function inspect({ win, doc, scope }) {
         if (w[0].length <= 20 && new Set(rects(node, w.index, w.index + w[0].length).map((r) => Math.round(r.top))).size > 1) found.add(`słowo „${w[0]}” jest złamane w środku`);
       }
       const tops = new Set(lines.map((r) => Math.round(r.top)));
-      if (tops.size > 1 && el.matches('.num:not(p, .muted), .item > .num, .dock *, .top button, .head *, .chips *, .two > .btn')) found.add(`„${short(node.data)}” nie mieści się w jednej linii`);
+      if (tops.size > 1 && el.matches('.num:not(p, .muted), .item > .num, .dock *, .top button, .views button, .date *, .kcal *, .head *, .chips *, .two > .btn')) found.add(`„${short(node.data)}” nie mieści się w jednej linii`);
     }
 
     if (el.matches('button, select, summary, .btn, input:not([type=checkbox])') && box.height < 43.5) found.add(`${describe(el)} jest za niskie na palec: ${Math.round(box.height)} px`);
@@ -222,7 +226,7 @@ function inspect({ win, doc, scope }) {
   }
 
   const dock = doc.querySelector('.dock');
-  if (root === doc.body && dock) {
+  if (root === doc.body && dock && visible(dock)) {
     win.scrollTo(0, doc.documentElement.scrollHeight);
     const last = Math.max(...[...doc.querySelectorAll('#app *')].map((el) => el.getBoundingClientRect().bottom));
     if (last > dock.getBoundingClientRect().top) found.add('dolny pasek zasłania koniec strony');

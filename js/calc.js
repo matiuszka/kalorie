@@ -70,6 +70,52 @@ export function sumEntries(entries) {
   }), ZERO);
 }
 
+// --- tydzień --------------------------------------------------------------
+
+/** Poniedziałek tygodnia, w którym jest podany dzień. */
+export function weekStart(key) {
+  const [y, m, d] = key.split('-').map(Number);
+  return shiftDate(key, -((new Date(y, m - 1, d, 12).getDay() + 6) % 7));
+}
+
+/** Siedem dni od poniedziałku. Bez ustawionej wagi i kalorii `target` to null. */
+export function weekDays({ settings, diary, activities, excluded }, start) {
+  const ready = settings.weight > 0 && settings.baseKcal > 0;
+  return Array.from({ length: 7 }, (_, i) => {
+    const key = shiftDate(start, i);
+    const training = activityKcal(activities[key], excluded, settings.activityPct);
+    return {
+      key,
+      logged: !!diary[key]?.length,
+      eaten: sumEntries(diary[key]),
+      training,
+      workouts: (activities[key] || []).filter((a) => a.kcal > 0 && !excluded[a.id]).length,
+      target: ready ? targets(settings, training) : null,
+    };
+  });
+}
+
+/**
+ * Średnie z zakończonych dni, które mają wpisy. Dzisiejszy, jeszcze niepełny dzień
+ * i dni bez wpisów zaniżałyby wynik. Treningi są sumą z całego tygodnia.
+ */
+export function weekSummary(days, today) {
+  const full = days.filter((d) => d.logged && d.key < today);
+  const mean = (pick) => Object.fromEntries(Object.keys(ZERO)
+    .map((k) => [k, full.reduce((sum, d) => sum + pick(d)[k], 0) / full.length]));
+  const sum = (k) => days.reduce((acc, d) => acc + d[k], 0);
+  const eaten = full.length ? mean((d) => d.eaten) : null;
+  const target = full.length && full.every((d) => d.target) ? mean((d) => d.target) : null;
+  return {
+    count: full.length,
+    eaten,
+    target,
+    balance: target ? (eaten.kcal - target.kcal) * full.length : null,
+    training: sum('training'),
+    workouts: sum('workouts'),
+  };
+}
+
 /** Czy kalorie z grubsza zgadzają się z makro (błonnik, alkohol i słodziki dają odchyłki). */
 export function looksWrong(v) {
   const fromMacros = v.protein * 4 + v.carbs * 4 + v.fat * 9;
