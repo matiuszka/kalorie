@@ -20,9 +20,13 @@
 <body>
 <main id="app"></main>
 <nav class="dock">
-  <button id="manual" class="btn">Dodaj</button>
-  <button id="scan" class="btn primary">Skanuj kod</button>
+  <button id="manual" class="btn round" type="button" aria-label="Dodaj jedzenie"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-plus"/></svg></button>
+  <button id="scan" class="btn primary round" type="button" aria-label="Skanuj kod"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-scan"/></svg></button>
 </nav>
+<svg hidden>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-scan" viewBox="0 0 24 24"><path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3M7.5 8v8M10.5 8v8M13.5 8v8M16.5 8v8"/></symbol>
+</svg>
 <dialog id="sheet"></dialog>
 <div id="toast" role="status" aria-live="polite"></div>
 <noscript>Ta aplikacja wymaga JavaScriptu.</noscript>
