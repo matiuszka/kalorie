@@ -6,13 +6,17 @@ const SECRET = 'kalorie:intervals-key';
 
 const empty = () => ({
   version: 1,
-  settings: { weight: null, baseKcal: null, adjustKcal: 0, proteinPerKg: 1.8, fatPerKg: 1, activityPct: 100 },
+  settings: { weight: null, baseKcal: null, adjustKcal: 0, proteinPerKg: 1.8, fatPerKg: 1, activityPct: 100, autoSend: 1 },
   diary: {},
   products: {},
   activities: {},
   excluded: {},
+  weights: {}, // waga z dnia, w którym zmieniono ją w ustawieniach
+  sync: {}, // stan wysyłki osobno dla każdego miejsca z backends.js
   lastSync: null,
 });
+
+const DAY = /^\d{4}-\d\d-\d\d$/;
 
 const isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
 
@@ -35,6 +39,9 @@ export function save() {
     return false;
   }
 }
+
+/** Stan wysyłki: co ostatnio poszło (`sent`), które dni zmieniono (`queue`) i kiedy się udało (`at`). */
+export const linkOf = (id) => (state.sync[id] ||= { sent: {}, queue: {}, at: null });
 
 export const getKey = () => localStorage.getItem(SECRET) || '';
 export const setKey = (k) => (k ? localStorage.setItem(SECRET, k) : localStorage.removeItem(SECRET));
@@ -77,7 +84,7 @@ export function parseBackup(text) {
     if (v !== null) out.settings[k] = v;
   }
   for (const [day, list] of Object.entries(d.diary)) {
-    if (!/^\d{4}-\d\d-\d\d$/.test(day) || !Array.isArray(list)) throw new Error('Kopia jest uszkodzona.');
+    if (!DAY.test(day) || !Array.isArray(list)) throw new Error('Kopia jest uszkodzona.');
     out.diary[day] = list.map((e) => {
       const total = macros(e?.total);
       const per100 = macros(e?.per100);
@@ -104,6 +111,18 @@ export function parseBackup(text) {
     }));
   }
   if (isObj(d.excluded)) for (const id of Object.keys(d.excluded)) out.excluded[id] = true;
+  for (const [day, kg] of Object.entries(isObj(d.weights) ? d.weights : {})) {
+    if (DAY.test(day) && num(kg) > 0) out.weights[day] = num(kg);
+  }
+  // Nie wiadomo, co wysłano po zrobieniu kopii, więc każdy dzień liczy się jako niewysłany.
+  for (const [id, link] of Object.entries(isObj(d.sync) ? d.sync : {})) {
+    const days = (o) => Object.keys(isObj(o) ? o : {}).filter((day) => DAY.test(day));
+    out.sync[id] = {
+      sent: Object.fromEntries(days(link?.sent).map((day) => [day, ''])),
+      queue: Object.fromEntries(days(link?.queue).map((day) => [day, true])),
+      at: null,
+    };
+  }
   return out;
 }
 

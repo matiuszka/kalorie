@@ -59,13 +59,37 @@ export async function fetchActivities(key, oldest, newest) {
   const q = new URLSearchParams({
     oldest, newest: `${newest}T23:59:59`, fields: 'id,name,type,start_date_local,calories,source',
   });
-  const res = await get(`https://intervals.icu/api/v1/athlete/0/activities?${q}`, {
-    headers: { Authorization: `Basic ${btoa(`API_KEY:${key}`)}` },
-    cache: 'no-store',
+  return groupActivities(await (await intervals(key, `activities?${q}`)).json());
+}
+
+async function intervals(key, path, { headers, ...options } = {}) {
+  let auth;
+  try { auth = btoa(`API_KEY:${key}`); } catch { throw new Error('Klucz API ma niedozwolone znaki. Wklej go jeszcze raz.'); }
+  const res = await get(`https://intervals.icu/api/v1/athlete/0/${path}`, {
+    ...options, headers: { ...headers, Authorization: `Basic ${auth}` }, cache: 'no-store',
   });
   if (res.status === 401 || res.status === 403) throw new Error('intervals.icu odrzuciło klucz API. Sprawdź go w ustawieniach.');
   if (!res.ok) throw new Error(`intervals.icu zwróciło błąd ${res.status}.`);
-  return groupActivities(await res.json());
+  return res;
+}
+
+/** Zapisuje sumy dni w intervals.icu. Zmieniają się tylko wysłane pola, reszta dnia zostaje. */
+export async function sendWellness(key, records) {
+  for (let i = 0; i < records.length; i += 100) {
+    await intervals(key, 'wellness-bulk', {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(records.slice(i, i + 100).map(toWellness)),
+    });
+  }
+}
+
+/** Według autora intervals.icu wartość -1 czyści pole; null jest pomijany. */
+export function toWellness({ day, eaten, clear, weight }) {
+  const v = clear ? { kcal: -1, protein: -1, fat: -1, carbs: -1 } : eaten;
+  return {
+    id: day,
+    ...(v && { kcalConsumed: v.kcal, carbohydrates: v.carbs, protein: v.protein, fatTotal: v.fat }),
+    ...(weight && { weight }),
+  };
 }
 
 export function groupActivities(list) {
