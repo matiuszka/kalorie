@@ -29,6 +29,10 @@ button { cursor: pointer; touch-action: manipulation; }
 .btn.danger { color: var(--warn); }
 .btn:disabled { opacity: .5; }
 .link { border: 0; background: none; padding: 12px 0; min-height: 44px; color: var(--accent); font-weight: 600; }
+.glyph { display: block; width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.btn.round, .btn.square { display: grid; place-items: center; flex: none; padding: 0; }
+.btn.round { width: 56px; height: 56px; border-radius: 50%; }
+.btn.square { width: 48px; height: 48px; }
 .icon { width: 44px; height: 44px; border: 0; background: none; font-size: 26px; line-height: 1; color: var(--accent); flex: none; }
 
 .views { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
@@ -38,6 +42,7 @@ button { cursor: pointer; touch-action: manipulation; }
 .top { display: flex; align-items: center; margin: 0 -10px; }
 .top h1 { font-size: 18px; font-weight: 650; min-width: 0; }
 .top .link { padding: 12px 10px; }
+.icon.add { display: grid; place-items: center; padding: 0; margin-right: -9px; }
 .head .sum { margin-left: auto; }
 dialog .top { margin-bottom: 8px; }
 .top .day { border: 0; background: none; min-height: 44px; flex: 1; text-align: center; font-weight: 650; }
@@ -75,14 +80,15 @@ section { margin-top: 26px; }
 .empty { padding: 14px; }
 .setup { margin: 14px 0; padding: 18px; border-radius: 16px; background: var(--card); display: grid; gap: 12px; }
 
-.dock { position: fixed; inset: auto 0 0; display: flex; gap: 10px; justify-content: center; padding: 12px 16px calc(env(safe-area-inset-bottom) + 12px); background: var(--bg); border-top: 1px solid var(--line); }
-.dock .btn { flex: 1; max-width: 180px; }
-.dock .primary { flex: 2; max-width: 360px; }
+/* Pływa pośrodku, żeby nie zasłaniać kalorii i plusów przy prawej krawędzi. */
+.dock { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 12px); transform: translateX(-50%); display: flex; gap: 8px; padding: 6px; border: 1px solid var(--line); border-radius: 36px; background: var(--card); box-shadow: 0 4px 16px rgb(0 0 0 / .18); }
 
 dialog { width: 100%; max-width: 560px; height: 100dvh; max-height: none; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 8px) 16px calc(env(safe-area-inset-bottom) + 24px); border: 0; background: var(--bg); color: var(--ink); overflow-y: auto; }
 dialog::backdrop { background: rgb(0 0 0 / .45); }
 .stack { display: grid; gap: 16px; }
 .stack > * { min-width: 0; }
+.search { display: flex; gap: 10px; align-items: end; }
+.search label { flex: 1; }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: end; }
 label { display: grid; gap: 5px; font-weight: 600; font-size: 15px; min-width: 0; }
 label .muted { font-weight: 400; }

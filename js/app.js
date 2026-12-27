@@ -37,6 +37,19 @@ function h(tag, props, ...children) {
   return el;
 }
 
+/** Ikona z zestawu w index.html. Przycisk z samą ikoną musi mieć aria-label. */
+function glyph(name) {
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS, 'svg');
+  const use = document.createElementNS(NS, 'use');
+  svg.setAttribute('class', 'glyph');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  use.setAttribute('href', `#i-${name}`);
+  svg.append(use);
+  return svg;
+}
+
 const fmt = (n, digits = 0) => Number(n).toLocaleString('pl-PL', { maximumFractionDigits: digits });
 const field = (n) => (n === null || n === undefined ? '' : String(Math.round(n * 100) / 100).replace('.', ','));
 
@@ -323,7 +336,7 @@ function mealSection(meal, entries) {
   return h('section', {},
     h('div', { class: 'head' }, h('h2', {}, meal),
       entries.length > 0 && h('span', { class: 'num sum' }, `${fmt(sumEntries(entries).kcal)} kcal`),
-      MEALS.includes(meal) && h('button', { class: 'link', 'aria-label': `Dodaj: ${meal}`, onclick: () => openAdd(meal) }, 'Dodaj')),
+      MEALS.includes(meal) && h('button', { class: 'icon add', 'aria-label': `Dodaj: ${meal}`, onclick: () => openAdd(meal) }, glyph('plus'))),
     entries.length > 0 && h('div', { class: 'list' }, entries.map((e) => {
       const v = entryValues(e);
       return h('button', { class: 'item', onclick: () => openEntry(e) },
@@ -386,10 +399,10 @@ function openAdd(meal = defaultMeal()) {
   };
   show('');
   openSheet('Dodaj jedzenie', h('div', { class: 'stack' },
-    h('div', { class: 'two' },
-      h('button', { class: 'btn', onclick: () => openProductForm({}, meal) }, 'Wpisz ręcznie'),
-      h('button', { class: 'btn primary', onclick: () => openScanner(meal) }, 'Skanuj kod')),
-    textInput('Szukaj produktu', 'q', '', { decimal: false, type: 'search', oninput: (e) => show(e.target.value) }),
+    h('div', { class: 'search' },
+      textInput('Szukaj produktu', 'q', '', { decimal: false, type: 'search', oninput: (e) => show(e.target.value) }),
+      h('button', { class: 'btn primary square', type: 'button', 'aria-label': 'Skanuj kod', onclick: () => openScanner(meal) }, glyph('scan'))),
+    h('button', { class: 'btn', type: 'button', onclick: () => openProductForm({}, meal) }, 'Wpisz ręcznie'),
     list));
 }
 
