@@ -18,6 +18,7 @@ Ikona i Safari mają osobną pamięć, więc używaj tylko ikony. Usunięcie iko
 - **Miary:** porcja i całe opakowanie z bazy, a do tego własne, np. kromka, sztuka lub łyżka. Można zważyć kilka sztuk naraz, a aplikacja policzy wagę jednej.
 - **Wpisy ręczne:** na 100 g (produkt zostaje zapamiętany) albo za całą porcję.
 - **Treningi:** z ostatnich 14 dni, po otwarciu aplikacji i po powrocie do niej (nie częściej niż co 5 minut) oraz po „Odśwież”. Każdy można odznaczyć.
+- **Tydzień:** kalorie każdego dnia względem celu, a do tego średnia dzienna, bilans, średnie makro i suma treningów. Dotknij dnia, aby go otworzyć.
 - **Offline:** dziennik i zapisane produkty działają bez internetu.
 
 ## Jak liczy
@@ -25,6 +26,7 @@ Ikona i Safari mają osobną pamięć, więc używaj tylko ikony. Usunięcie iko
 - Cel dnia = kalorie bez treningu + korekta + kalorie z treningów.
 - Białko i tłuszcz mają limit w g/kg masy ciała. Trening go nie zmienia.
 - Węglowodany dostają całą resztę, więc każde 100 kcal z treningu to do 25 g węglowodanów więcej.
+- Podsumowanie tygodnia (od poniedziałku) liczy średnią i bilans tylko z zakończonych dni, które mają wpisy. Cele także dawnych dni wynikają z obecnych ustawień.
 
 ## Dane i prywatność
 

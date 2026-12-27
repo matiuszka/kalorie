@@ -1,6 +1,6 @@
 import {
   num, dateKey, shiftDate, estimateBase, activityKcal, targets, entryValues, sumEntries, looksWrong, parseCode,
-  mergeMeasures, amount,
+  mergeMeasures, amount, weekStart, weekDays, weekSummary,
 } from './calc.js';
 import { state, save, getKey, setKey, uid, exportJson, parseBackup, replaceState } from './store.js';
 import { findProduct, fetchActivities } from './api.js';
@@ -14,6 +14,7 @@ const sheet = $('sheet');
 
 let today = dateKey();
 let day = today;
+let week = null; // poniedziałek oglądanego tygodnia albo null, gdy widać dzień
 let syncing = false;
 let syncError = '';
 let lastAttempt = 0;
@@ -147,20 +148,40 @@ const macroInputs = (v = {}) => h('div', { class: 'two' },
 
 // --- ekran główny ---------------------------------------------------------
 
-function macroBar(key, label, eaten, target, trainingCarbs) {
+const bar = (label, value, max) => h('progress', { max: Math.max(max, 1), value: Math.min(value, Math.max(max, 1)), 'aria-label': label });
+
+/** Bez `note` pod paskiem jest to, ile zostało na dziś. */
+function macroBar(key, label, eaten, target, trainingCarbs, note) {
   const over = key !== 'carbs' && eaten > target + 0.5;
   const left = target - eaten;
   return h('div', { class: `macro ${key}${over ? ' over' : ''}` },
     h('div', { class: 'row' },
       h('b', {}, label),
       h('span', { class: 'num' }, `${fmt(eaten)} / ${fmt(target)} g`)),
-    h('progress', { max: Math.max(target, 1), value: Math.min(eaten, Math.max(target, 1)), 'aria-label': label }),
+    bar(label, eaten, target),
     h('p', { class: `note num ${over ? 'warn' : 'muted'}` },
-      over ? `${fmt(-left)} g ponad limit` : left < -0.5 ? `${fmt(-left)} g ponad cel` : `zostało ${fmt(Math.max(0, left))} g`,
+      over ? `${fmt(-left)} g ponad limit` : left < -0.5 ? `${fmt(-left)} g ponad cel` : note ?? `zostało ${fmt(Math.max(0, left))} g`,
       key === 'carbs' && trainingCarbs >= 1 ? `. Trening dodał do celu ${fmt(trainingCarbs)} g` : ''));
 }
 
+/** Przełącznik widoku i ustawienia, wspólne dla dnia i tygodnia. */
+function viewBar() {
+  const tab = (label, on, start) => h('button', {
+    'aria-pressed': String(on), onclick: () => { if (!on) { week = start(); render(); scrollTo(0, 0); } },
+  }, label);
+  return h('div', { class: 'views' },
+    h('div', { class: 'switch', role: 'group', 'aria-label': 'Widok' },
+      tab('Dzień', !week, () => null), tab('Tydzień', !!week, () => weekStart(day))),
+    h('button', { class: 'link', onclick: openSettings }, 'Ustawienia'));
+}
+
 function render() {
+  // W tygodniu nie widać, do którego dnia trafiłby wpis, więc dodawanie jest tylko w widoku dnia.
+  document.querySelector('.dock').hidden = !!week;
+  if (week) renderWeek(); else renderDay();
+}
+
+function renderDay() {
   const entries = state.diary[day] || [];
   const eaten = sumEntries(entries);
   const acts = state.activities[day] || [];
@@ -170,21 +191,18 @@ function render() {
   const left = ready ? t.kcal - eaten.kcal : 0;
 
   $('app').replaceChildren(
+    viewBar(),
     h('header', { class: 'top' },
       h('button', { class: 'icon', 'aria-label': 'Poprzedni dzień', onclick: () => go(-1) }, '‹'),
       h('button', { class: 'day', 'aria-label': `${dayLabel(day)}. Wróć do dzisiaj`, onclick: () => { day = today; render(); } }, dayLabel(day)),
-      h('button', { class: 'icon', 'aria-label': 'Następny dzień', onclick: () => go(1) }, '›'),
-      h('button', { class: 'link', onclick: openSettings }, 'Ustawienia')),
+      h('button', { class: 'icon', 'aria-label': 'Następny dzień', onclick: () => go(1) }, '›')),
     ready
       ? h('div', { class: 'hero' },
         h('p', { class: `big num${left < 0 ? ' over' : ''}` }, fmt(Math.abs(left))),
         h('p', {}, left < 0 ? 'kcal ponad cel' : 'kcal zostało'),
         h('p', { class: 'muted num sumline' },
           `Cel ${fmt(t.kcal)} = ${fmt(t.kcal - training)} + ${fmt(training)} z treningów. Zjedzone ${fmt(eaten.kcal)}.`))
-      : h('div', { class: 'setup' },
-        h('h2', {}, 'Ustaw swoje zapotrzebowanie'),
-        h('p', {}, 'Podaj wagę, kalorie bez treningów oraz limity białka i tłuszczu. Na tej podstawie policzę węglowodany.'),
-        h('button', { class: 'btn primary', onclick: openSettings }, 'Otwórz ustawienia')),
+      : setupCard(),
     ready
       ? h('div', { class: 'macros' },
         MACROS.map(([k, label]) => macroBar(k, label, eaten[k], t[k], t.trainingCarbs)),
@@ -198,9 +216,78 @@ function render() {
   );
 }
 
+const setupCard = () => h('div', { class: 'setup' },
+  h('h2', {}, 'Ustaw swoje zapotrzebowanie'),
+  h('p', {}, 'Podaj wagę, kalorie bez treningów oraz limity białka i tłuszczu. Na tej podstawie policzę węglowodany.'),
+  h('button', { class: 'btn primary', onclick: openSettings }, 'Otwórz ustawienia'));
+
 function go(days) {
   day = shiftDate(day, days);
   render();
+}
+
+// --- tydzień --------------------------------------------------------------
+
+function weekLabel(start) {
+  if (start === weekStart(today)) return 'Ten tydzień';
+  const date = (key, options) => {
+    const [y, m, d] = key.split('-').map(Number);
+    return new Date(y, m - 1, d).toLocaleDateString('pl-PL', options);
+  };
+  const end = shiftDate(start, 6);
+  if (start.slice(0, 7) === end.slice(0, 7)) return `${Number(start.slice(8))}–${date(end, { day: 'numeric', month: 'long' })}`;
+  const short = { day: 'numeric', month: 'short' };
+  return `${date(start, short)} – ${date(end, short)}`;
+}
+
+function weekRow(d) {
+  const [y, m, n] = d.key.split('-').map(Number);
+  const name = d.key === today ? 'Dziś' : new Date(y, m - 1, n).toLocaleDateString('pl-PL', { weekday: 'short' });
+  const over = d.target && d.eaten.kcal > d.target.kcal + 0.5;
+  return h('button', { class: `item weekday${over ? ' over' : ''}`, onclick: () => { day = d.key; week = null; render(); scrollTo(0, 0); } },
+    h('span', { class: 'date num' }, h('b', {}, name), h('span', { class: 'muted' }, `${n}.${String(m).padStart(2, '0')}`)),
+    h('span', { class: 'grow' }, d.logged
+      ? d.target && bar('Zjedzone kalorie względem celu', d.eaten.kcal, d.target.kcal)
+      : h('span', { class: 'muted' }, d.key > today ? '' : 'Brak wpisów')),
+    h('span', { class: 'kcal num' }, d.logged && `${fmt(d.eaten.kcal)} kcal`,
+      d.target && h('span', { class: over ? 'warn' : 'muted' },
+        over ? `${fmt(d.eaten.kcal - d.target.kcal)} ponad cel` : `cel ${fmt(d.target.kcal)}`)));
+}
+
+function renderWeek() {
+  const days = weekDays(state, week);
+  const s = weekSummary(days, today);
+  const move = (n) => { week = shiftDate(week, n); render(); };
+  const balance = s.target && (Math.abs(s.balance) < 0.5 ? 'dokładnie w celu'
+    : `${fmt(Math.abs(s.balance))} kcal ${s.balance > 0 ? 'ponad cel' : 'poniżej celu'}`);
+  $('app').replaceChildren(...[
+    viewBar(),
+    h('header', { class: 'top' },
+      h('button', { class: 'icon', 'aria-label': 'Poprzedni tydzień', onclick: () => move(-7) }, '‹'),
+      h('button', {
+        class: 'day', 'aria-label': `${weekLabel(week)}. Wróć do tego tygodnia`, onclick: () => { week = weekStart(today); render(); },
+      }, weekLabel(week)),
+      h('button', { class: 'icon', 'aria-label': 'Następny tydzień', onclick: () => move(7) }, '›')),
+    configured() ? null : setupCard(),
+    s.count
+      ? h('div', { class: 'hero' },
+        h('p', { class: 'big num' }, fmt(s.eaten.kcal)),
+        h('p', {}, 'kcal średnio dziennie'),
+        h('p', { class: 'muted num sumline' },
+          s.target && `Średni cel ${fmt(s.target.kcal)}. Razem ${balance}. `,
+          `Liczone dni: ${s.count}${days.some((d) => d.key === today && d.logged) ? ', bez dzisiejszego' : ''}.`))
+      : h('p', { class: 'muted nosummary' }, week > today ? 'Ten tydzień jeszcze się nie zaczął.'
+        : days.some((d) => d.logged) ? 'Podsumowanie pojawi się, gdy skończy się pierwszy dzień z wpisami.'
+          : 'W tym tygodniu nie ma wpisów.'),
+    h('div', { class: 'list' }, days.map(weekRow)),
+    s.target && h('section', {},
+      h('div', { class: 'head' }, h('h2', {}, 'Średnio dziennie')),
+      h('div', { class: 'macros' }, MACROS.map(([k, label]) => macroBar(k, label, s.eaten[k], s.target[k], 0,
+        `${fmt(Math.max(0, s.target[k] - s.eaten[k]))} g poniżej ${k === 'carbs' ? 'celu' : 'limitu'}`)))),
+    s.workouts > 0 && h('section', {},
+      h('div', { class: 'head' }, h('h2', {}, 'Treningi'),
+        h('span', { class: 'num' }, `${s.workouts}, razem +${fmt(s.training)} kcal`))),
+  ].filter(Boolean));
 }
 
 function activitySection(acts) {
