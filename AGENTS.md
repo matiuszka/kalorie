@@ -31,6 +31,7 @@ Statyczna PWA dla jednej osoby, używana na iPhonie. Czysty HTML, CSS i JavaScri
 
 - Białko i tłuszcz to stały limit w g/kg. Węglowodany dostają całą resztę kalorii, razem z treningiem.
 - `entry.grams` to jedyna podstawa obliczeń. `entry.measure` (`{ name, amount }`) służy tylko do wyświetlania i edycji.
+- Opakowanie (`PACK`) wpisuje się w procentach, ale `measure.amount` to nadal część całości (40% = 0.4), więc stare wpisy czytają się tak samo.
 - Wpis przechowuje kopię `per100`, więc poprawka produktu nie zmienia historii.
 - `product.measures === undefined` oznacza produkt sprzed wprowadzenia miar (zostaną dociągnięte z bazy). Pusta tablica oznacza, że miar nie ma.
 

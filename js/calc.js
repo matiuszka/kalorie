@@ -221,5 +221,15 @@ export function amount(text) {
   return num(t);
 }
 
+/** Miara całego opakowania. W polu podaje się ją w procentach, a w danych zostaje część całości: 40% to amount 0.4. */
+export const PACK = 'opakowanie';
+
+/** Część opakowania z pola procentów: "40" i "40%" to 0.4, a ułamek "1/2" to pół opakowania. */
+export function packShare(text) {
+  const t = String(text ?? '').replace('%', '');
+  const n = amount(t);
+  return n === null || /[/½¼¾]/.test(t) ? n : n / 100;
+}
+
 /** Numer wydania z treści js/version.js albo null, gdy to coś innego (np. strona logowania do Wi-Fi). */
 export const versionIn = (text) => /\bVERSION = '([^']+)'/.exec(text)?.[1] ?? null;
