@@ -20,6 +20,7 @@ const meals = [
   entry('Śniadanie', 'Jabłko', 150),
   { id: 't', meal: 'Obiad', name: 'Obiad w restauracji', total: { kcal: 1250, protein: 45, fat: 60, carbs: 130 } },
   entry('Przekąski', 'Bezglutenowopełnoziarnistowielozbożowe', 1000, { name: 'opakowanie', amount: 1 }),
+  entry('Przekąski', 'Jogurt', 375, { name: 'opakowanie', amount: 0.375 }),
   entry('Na treningu', 'Żel', 40),
 ];
 const activities = [
@@ -72,6 +73,15 @@ const SCREENS = [
   { name: 'szukanie bez wyników', data: null, network: found([]), open: searchOnline },
   { name: 'szukanie, błąd', data: full, network: () => new Response('', { status: 503 }), open: searchOnline },
   { name: 'porcja z miarą', data: full, open: (p) => pickProduct(p, LONG) },
+  { name: 'porcja w procentach', data: full, open: async (p) => { await pickProduct(p, LONG); await p.settle(); p.click('25% opakowania'); } },
+  { name: 'porcja w łyżeczkach', data: full, open: async (p) => {
+    await pickProduct(p, LONG);
+    await p.settle();
+    const measure = p.doc.querySelector('[name=measure]');
+    measure.value = 'łyżeczka';
+    measure.dispatchEvent(new p.win.Event('change'));
+  } },
+  { name: 'porcja bez wagi opakowania', data: full, open: (p) => pickProduct(p, 'Jabłko') },
   { name: 'porcja, własne miary', data: full, open: async (p) => { await pickProduct(p, LONG); await p.settle(); p.doc.querySelector('details').open = true; } },
   { name: 'porcja w innym dniu', data: full, open: async (p) => { for (let i = 0; i < 3; i += 1) p.click('Poprzedni dzień'); await pickProduct(p, 'Jabłko'); } },
   { name: 'wpisz ręcznie', data: full, open: (p) => pickProduct(p, 'Wpisz ręcznie') },
@@ -84,6 +94,7 @@ const SCREENS = [
   { name: 'popraw dane produktu', data: full, open: async (p) => { await pickProduct(p, LONG); await p.settle(); p.click('Popraw dane produktu'); } },
   { name: 'skaner', data: full, open: (p) => p.click('#scan') },
   { name: 'wpis z dziennika', data: full, open: (p) => p.click(LONG) },
+  { name: 'wpis z częścią opakowania', data: full, open: (p) => p.click('Jogurt') },
   { name: 'wpis za całą porcję', data: full, open: (p) => p.click('Obiad w restauracji') },
   { name: 'ustawienia', data: full, key: 'atrapa', open: settingsOpen },
   { name: 'ustawienia, pusto', data: null, open: settingsOpen },

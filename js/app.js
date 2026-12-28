@@ -1,6 +1,7 @@
 import {
   num, dateKey, shiftDate, estimateBase, activityKcal, targets, entryValues, sumEntries, looksWrong, parseCode,
-  mergeMeasures, amount, weekStart, weekDays, weekSummary, unsentRecords, versionIn, searchWords,
+  mergeMeasures, amount, weekStart, weekDays, weekSummary, unsentRecords, versionIn,
+  PACK, packShare, searchWords,
 } from './calc.js';
 import { state, save, getKey, setKey, uid, exportJson, parseBackup, replaceState, linkOf } from './store.js';
 import { findProduct, searchProducts, fetchActivities } from './api.js';
@@ -96,8 +97,13 @@ function defaultMeal() {
   return hour < 22 ? MEALS[2] : MEALS[3];
 }
 
-const portionText = (e) => (e.measure
-  ? `${fmt(e.measure.amount, 2)} × ${e.measure.name} (${fmt(e.grams)} g)` : `${fmt(e.grams, 1)} g`);
+function portionText({ grams, measure }) {
+  if (!measure) return `${fmt(grams, 1)} g`;
+  const part = measure.name === PACK && !Number.isInteger(measure.amount);
+  return `${part ? `${fmt(measure.amount * 100, 1)}% opakowania` : `${fmt(measure.amount, 2)} × ${measure.name}`} (${fmt(grams)} g)`;
+}
+
+const packOf = (measures) => measures?.find((m) => m.name === PACK);
 
 /** Produkt użytkownika albo z wbudowanej listy. */
 const findKnown = (id) => state.products[id] || FOODS.find((p) => p.id === id);
@@ -508,42 +514,57 @@ function openAdd(meal = defaultMeal()) {
 function amountPicker(product, start, onchange) {
   let measures = product.measures || [];
   const GRAMS = '';
-  const input = textInput('Ile', 'amount', '', { oninput: () => onchange(), onfocus: (e) => e.target.select() });
+  let previous = null; // ilość sprzed zmiany miary
+  const changed = () => { previous = read(); onchange(); };
+  const input = textInput('Ile', 'amount', '', { oninput: () => changed(), onfocus: (e) => e.target.select() });
   const box = input.querySelector('input');
   const select = h('select', { name: 'measure' });
+  const packInfo = h('p', { class: 'muted num' });
+  const packChips = h('div', { class: 'chips' }, [25, 50, 75, 100].map((n) => h('button', {
+    class: 'btn', type: 'button', 'aria-label': `${n}% opakowania`,
+    onclick: () => { select.value = PACK; box.value = String(n); showUnit(); changed(); },
+  }, `${n}%`)));
+  /** Opakowanie podaje się w procentach, więc ma własne przyciski i podpis pola. */
+  const showUnit = () => {
+    const pack = packOf(measures);
+    chips.hidden = [GRAMS, PACK].includes(select.value);
+    packInfo.hidden = !pack;
+    packChips.hidden = !pack;
+    if (pack) packInfo.textContent = `Całe opakowanie: ${fmt(pack.grams, 1)} g, ${fmt(entryValues({ per100: product.per100, grams: pack.grams }).kcal)} kcal`;
+    input.firstChild.data = select.value === PACK ? 'Ile %' : 'Ile';
+  };
+  const one = () => (select.value === PACK ? '100' : '1');
   const chips = h('div', { class: 'chips' }, [['½', 0.5], ['1', 1], ['1½', 1.5], ['2', 2], ['3', 3]].map(([label, n]) => h('button', {
-    class: 'btn', type: 'button', onclick: () => { box.value = field(n); onchange(); },
+    class: 'btn', type: 'button', onclick: () => { box.value = field(n); changed(); },
   }, label)));
   const fillOptions = (chosen) => {
     select.replaceChildren(
       h('option', { value: GRAMS }, 'g / ml'),
-      ...measures.map((m) => h('option', { value: m.name }, `${m.name} (${fmt(m.grams, 1)} g)`)),
+      ...measures.map((m) => h('option', { value: m.name }, `${m.name === PACK ? '% opakowania' : m.name} (${fmt(m.grams, 1)} g)`)),
     );
     select.value = measures.some((m) => m.name === chosen) ? chosen : GRAMS;
-    chips.hidden = select.value === GRAMS;
+    showUnit();
   };
   const read = () => {
-    const n = amount(box.value);
+    const n = select.value === PACK ? packShare(box.value) : amount(box.value);
     if (!(n > 0)) return null;
     const m = measures.find((x) => x.name === select.value);
     return m ? { grams: n * m.grams, measure: { name: m.name, amount: n } } : { grams: n, measure: undefined };
   };
-  let previous = null;
-  select.addEventListener('focus', () => { previous = read(); });
   select.addEventListener('change', () => {
-    chips.hidden = select.value === GRAMS;
+    showUnit();
     // Przy przejściu na gramy zostaje ta sama waga, a przy wyborze miary zaczynamy od jednej.
-    box.value = select.value === GRAMS ? field(previous?.grams ?? 100) : '1';
-    previous = read();
-    onchange();
+    box.value = select.value === GRAMS ? field(previous?.grams ?? 100) : one();
+    changed();
   });
   // Miara mogła zostać usunięta albo zmieniona, wtedy pokazujemy zapisane gramy.
   const known = measures.find((m) => m.name === start.measure?.name);
   const same = known && Math.abs(known.grams * start.measure.amount - start.grams) < 0.6;
   fillOptions(same ? known.name : GRAMS);
-  box.value = field(same ? start.measure.amount : start.grams);
+  box.value = field(same ? start.measure.amount * (known.name === PACK ? 100 : 1) : start.grams);
+  previous = read();
   return {
-    nodes: [h('div', { class: 'two amount' }, input, h('label', {}, 'Miara', select)), chips],
+    nodes: [h('div', { class: 'two amount' }, input, h('label', {}, 'Miara', select)), chips, packInfo, packChips],
     read,
     input: box,
     /** Podmienia listę miar; opcjonalnie wybiera jedną z nich. */
@@ -551,8 +572,8 @@ function amountPicker(product, start, onchange) {
       const chosen = select.value;
       measures = list;
       fillOptions(choose ?? chosen);
-      if (choose) box.value = '1';
-      onchange();
+      if (choose) box.value = one();
+      changed();
     },
   };
 }
@@ -560,7 +581,7 @@ function amountPicker(product, start, onchange) {
 /** Od czego zacząć: ostatnie użycie, potem pierwsza miara, a na końcu 100 g. */
 function startingAmount(product) {
   if (product.lastUsed && product.grams) return { grams: product.grams, measure: product.measure };
-  const m = product.measures?.find((x) => x.name !== 'opakowanie');
+  const m = product.measures?.find((x) => x.name !== PACK);
   return m ? { grams: m.grams, measure: { name: m.name, amount: 1 } } : { grams: product.grams || 100 };
 }
 
@@ -573,7 +594,9 @@ function openPortion(source, meal = defaultMeal(), startWith = null) {
     const v = entryValues({ per100: product.per100, grams: got?.grams ?? 0 });
     preview.replaceChildren(...[['kcal', 'kcal'], ...MACROS].map(([k, label]) => h('div', {},
       h('b', {}, fmt(v[k], k === 'kcal' ? 0 : 1)), h('span', { class: 'muted' }, k === 'carbs' ? 'Węgle' : label))));
-    weight.textContent = got?.measure ? `Razem ${fmt(got.grams, 1)} g` : '';
+    const pack = packOf(product.measures);
+    weight.textContent = got && (got.measure || pack)
+      ? `Razem ${fmt(got.grams, 1)} g${pack ? `, czyli ${fmt((got.grams / pack.grams) * 100)}% opakowania` : ''}` : '';
   };
   const picker = amountPicker(product, startWith || startingAmount(product), () => show());
   show();
@@ -606,7 +629,10 @@ function openPortion(source, meal = defaultMeal(), startWith = null) {
     picker.update(list, choose);
     drawOwn();
   };
-  const drawOwn = () => own.replaceChildren(measureEditor(product.measures || [], setMeasures));
+  const drawOwn = () => own.replaceChildren(...[
+    !packOf(product.measures) && packEditor((grams) => setMeasures(mergeMeasures(product.measures || [], { name: PACK, grams, own: true }), PACK)),
+    measureEditor(product.measures || [], setMeasures),
+  ].filter(Boolean));
   drawOwn();
 
   // Produkty zapisane przed wprowadzeniem miar: dociągamy porcję i opakowanie w tle.
@@ -620,6 +646,22 @@ function openPortion(source, meal = defaultMeal(), startWith = null) {
       drawOwn();
     }).catch(() => {}); // bez internetu zostają gramy i własne miary
   }
+}
+
+/** Baza często nie zna wagi opakowania, a bez niej nie da się liczyć procentów. */
+function packEditor(onsave) {
+  const input = textInput('Waga opakowania (g)', 'pack', '');
+  return h('form', {
+    class: 'stack pack', noValidate: true, onsubmit: (e) => {
+      e.preventDefault();
+      const grams = Math.round(num(e.target.elements.pack.value) * 10) / 10;
+      if (!(grams > 0)) { e.target.elements.pack.focus(); toast('Wpisz wagę opakowania z etykiety.'); return; }
+      onsave(grams);
+      toast(`Zapisano: opakowanie = ${fmt(grams, 1)} g`);
+    },
+  },
+  h('p', { class: 'muted' }, 'Nie znam wagi opakowania. Przepisz ją z etykiety, a ilość podasz też w procentach.'),
+  h('div', { class: 'search' }, input, h('button', { class: 'btn' }, 'Zapisz')));
 }
 
 function measureEditor(measures, onsave) {
@@ -779,7 +821,7 @@ async function openScanner(meal = defaultMeal()) {
 function openEntry(entry) {
   const list = state.diary[day];
   const measures = findKnown(entry.productId)?.measures;
-  const picker = entry.total ? null : amountPicker({ measures }, entry, () => {});
+  const picker = entry.total ? null : amountPicker({ measures, per100: entry.per100 }, entry, () => {});
   openSheet(entry.name, form((f) => {
     if (entry.total) {
       const v = readMacros(f);

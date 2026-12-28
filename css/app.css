@@ -107,6 +107,7 @@ legend { float: left; font-size: 17px; font-weight: 650; padding: 0; }
 .chips .btn { flex: 1; min-width: 0; padding: 8px 4px; }
 [hidden] { display: none !important; }
 .measures { margin-top: 16px; }
+.pack { margin-top: 16px; }
 .preview { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .preview div { display: grid; }
 .preview b { font-size: 21px; }

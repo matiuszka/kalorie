@@ -78,6 +78,7 @@ eq('szukanie: marka bez przedrostka, bez nazwy odpada', fromSearch([
 eq('szukanie: brak wyników', fromSearch(undefined), []);
 eq('OFF: miary', fromOpenFoodFacts('1', { nutriments: {}, serving_size: '2 slices (50 g)', serving_quantity: '50', product_quantity: 500, product_quantity_unit: 'g' }).measures,
   [{ name: 'plaster', grams: 25 }, { name: 'opakowanie', grams: 500 }]);
+eq('część opakowania', ['40', '40%', '12,5', '1/2', '½', '150', 'x', ''].map(c.packShare), [0.4, 0.4, 0.125, 0.5, 0.5, 1.5, null, null]);
 eq('wbudowane: unikalne id', new Set(FOODS.map((f) => f.id)).size, FOODS.length);
 eq('wbudowane: spójne kalorie', FOODS.filter((f) => c.looksWrong(f.per100)).map((f) => f.name), []);
 eq('wbudowane: poprawne miary', FOODS.filter((f) => !f.measures.length || f.measures.some((m) => !(m.grams > 0 && m.grams <= 1000))).map((f) => f.name), []);

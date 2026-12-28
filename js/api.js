@@ -1,4 +1,4 @@
-import { num, servingMeasure, mergeMeasures, searchQuery } from './calc.js';
+import { num, servingMeasure, mergeMeasures, PACK, searchQuery } from './calc.js';
 
 async function get(url, options = {}) {
   const ctrl = new AbortController();
@@ -76,7 +76,7 @@ function productMeasures(p) {
   const packOk = pack > 0 && pack <= 5000 && ['g', 'ml', undefined, null, ''].includes(p.product_quantity_unit);
   return mergeMeasures(
     servingMeasure(p.serving_size, num(p.serving_quantity)),
-    packOk ? { name: 'opakowanie', grams: Math.round(pack * 10) / 10 } : null,
+    packOk ? { name: PACK, grams: Math.round(pack * 10) / 10 } : null,
   );
 }
 
