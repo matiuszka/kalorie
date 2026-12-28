@@ -1,4 +1,4 @@
-import { num, servingMeasure, mergeMeasures, PACK } from './calc.js';
+import { num, servingMeasure, mergeMeasures, PACK, searchQuery } from './calc.js';
 
 async function get(url, options = {}) {
   const ctrl = new AbortController();
@@ -22,6 +22,32 @@ export async function findProduct(code) {
   const data = await res.json();
   if (!data.product || data.status === 0) return null;
   return fromOpenFoodFacts(code, data.product);
+}
+
+/**
+ * Szuka produktów po nazwie i marce. Wyniki służą tylko do wyboru: pełne dane pobiera potem findProduct.
+ * Baza zabrania szukania przy każdej literze, więc wołaj to dopiero po naciśnięciu przycisku.
+ */
+export async function searchProducts(text) {
+  const res = await get('https://search.openfoodfacts.org/search', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      q: searchQuery(text), langs: ['pl', 'en'], page_size: 30, boost_phrase: true,
+      fields: ['code', 'product_name', 'product_name_pl', 'brands', 'quantity', 'nutriments'],
+    }),
+  });
+  if (res.status === 429 || res.status === 503) throw new Error('Baza produktów jest teraz przeciążona. Spróbuj za minutę.');
+  if (!res.ok) throw new Error(`Baza produktów zwróciła błąd ${res.status}.`);
+  return fromSearch((await res.json()).hits);
+}
+
+/** Wyniki, które da się wybrać. Marki przychodzą tu jako lista z przedrostkiem języka, np. „xx:Piątnica”. */
+export function fromSearch(hits) {
+  return (hits || [])
+    .filter((p) => /^\d+$/.test(p.code) && (p.product_name_pl || p.product_name))
+    .map((p) => ({
+      ...fromOpenFoodFacts(p.code, { ...p, brands: [p.brands || ''].flat().join(',').replace(/^[a-z]{2}:/, '') }), quantity: p.quantity || '',
+    }));
 }
 
 export function fromOpenFoodFacts(code, p) {

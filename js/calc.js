@@ -182,6 +182,26 @@ export function parseCode(text) {
   return code;
 }
 
+/**
+ * Zapytanie do wyszukiwarki produktów: same słowa i liczby, małymi literami.
+ * Wyszukiwarka czyta składnię Lucene, więc dwukropek, cudzysłów czy „OR” zmieniłyby sens pytania.
+ */
+export const searchWords = (text) => String(text ?? '').toLocaleLowerCase('pl')
+  .replace(/(?<!\d)[.,]|[.,](?!\d)|[^\p{L}\p{M}\p{N}.,]/gu, ' ').trim().split(/\s+/).slice(0, 8).join(' ');
+
+/**
+ * Każde słowo musi być w nazwie albo być marką, a produkty sprzedawane w Polsce idą na początek.
+ * Marki są w bazie zapisane jako „xx:Piątnica” i porównywane co do wielkości liter, stąd trzy warianty.
+ */
+export function searchQuery(text) {
+  const upper = (w) => w.toLocaleUpperCase('pl');
+  const all = searchWords(text).split(' ').map((w) => {
+    const brands = [w, upper(w[0]) + w.slice(1), upper(w)].map((b) => `"xx:${b}"`);
+    return `(${w} OR brands:(${brands.join(' OR ')}))`;
+  }).join(' AND ');
+  return `(${all}) OR ((${all}) AND countries:"en:poland")^50`;
+}
+
 // --- miary (kromka, sztuka, opakowanie…) ----------------------------------
 
 // Nazwy porcji spotykane w Open Food Facts. Klucz to początek słowa.

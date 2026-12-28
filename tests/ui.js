@@ -36,6 +36,19 @@ const over = { ...full, settings: { ...settings, baseKcal: 1500 }, activities: {
 const settingsOpen = async (p) => { p.click('Ustawienia'); await p.settle(); p.doc.querySelectorAll('details').forEach((d) => { d.open = true; }); };
 const pickProduct = async (p, name) => { p.click('#manual'); await p.settle(); p.click(name); };
 const newRelease = (url) => new Response(url.endsWith('js/version.js') ? "export const VERSION = '9999';" : '[]');
+const hits = [
+  { code: '5900512300108', product_name: LONG, brands: ['xx:Przykładowa Spółdzielnia Mleczarska'], quantity: '1000 g', nutriments: { 'energy-kcal_100g': 372.5 } },
+  { code: '5900512300115', product_name: 'Płatki' },
+];
+const found = (list) => (url) => new Response(url.includes('search.') ? JSON.stringify({ hits: list }) : '[]');
+const typeQuery = async (p) => {
+  p.click('#manual');
+  await p.settle();
+  const box = p.doc.querySelector('[name=q]');
+  box.value = 'płatki';
+  box.dispatchEvent(new p.win.Event('input'));
+};
+const searchOnline = async (p) => { await typeQuery(p); p.click('Szukaj w'); };
 const SCREENS = [
   { name: 'pierwsze uruchomienie', data: null },
   { name: 'pełny dzień', data: full },
@@ -55,6 +68,10 @@ const SCREENS = [
   { name: 'nowa wersja, ustawienia', data: full, network: newRelease, open: settingsOpen },
   { name: 'dodaj jedzenie', data: full, open: (p) => p.click('#manual') },
   { name: 'dodaj jedzenie, pusto', data: null, open: (p) => p.click('#manual') },
+  { name: 'szukanie, moje produkty', data: full, open: typeQuery },
+  { name: 'szukanie w bazie', data: full, network: found(hits), open: searchOnline },
+  { name: 'szukanie bez wyników', data: null, network: found([]), open: searchOnline },
+  { name: 'szukanie, błąd', data: full, network: () => new Response('', { status: 503 }), open: searchOnline },
   { name: 'porcja z miarą', data: full, open: (p) => pickProduct(p, LONG) },
   { name: 'porcja w procentach', data: full, open: async (p) => { await pickProduct(p, LONG); await p.settle(); p.click('25% opakowania'); } },
   { name: 'porcja w łyżeczkach', data: full, open: async (p) => {

@@ -1,10 +1,10 @@
 import {
   num, dateKey, shiftDate, estimateBase, activityKcal, targets, entryValues, sumEntries, looksWrong, parseCode,
   mergeMeasures, amount, weekStart, weekDays, weekSummary, unsentRecords, versionIn,
-  PACK, packShare,
+  PACK, packShare, searchWords,
 } from './calc.js';
 import { state, save, getKey, setKey, uid, exportJson, parseBackup, replaceState, linkOf } from './store.js';
-import { findProduct, fetchActivities } from './api.js';
+import { findProduct, searchProducts, fetchActivities } from './api.js';
 import { BACKENDS } from './backends.js';
 import { FOODS } from './foods.js';
 import { VERSION } from './version.js';
@@ -452,9 +452,19 @@ function sendChanged() {
 /** Bez wielkich liter i polskich znaków, żeby „jablko” znalazło „Jabłko”. */
 const plain = (s) => s.toLocaleLowerCase('pl').replaceAll('ł', 'l').normalize('NFD').replace(/\p{M}/gu, '');
 
+function productRow(p, detail, onclick) {
+  const { kcal } = p.per100;
+  return h('button', { class: 'item', type: 'button', onclick },
+    h('span', { class: 'grow' }, p.name, detail && h('span', { class: 'muted' }, detail)),
+    h('span', { class: 'num muted' }, kcal === null ? 'brak kcal' : `${fmt(kcal)} kcal/100 g`));
+}
+
 function openAdd(meal = defaultMeal()) {
   const list = h('div', { class: 'list' });
-  const show = (query) => {
+  const online = h('div', { class: 'stack' });
+  let query = '';
+  const show = (text) => {
+    query = text;
     const words = plain(query).split(/\s+/).filter(Boolean);
     const matches = (p) => words.every((w) => plain(`${p.name} ${p.brand || ''}`).includes(w));
     // Najpierw Twoje produkty, potem wbudowane, których jeszcze nie używasz.
@@ -463,20 +473,41 @@ function openAdd(meal = defaultMeal()) {
       ...FOODS.filter((p) => !state.products[p.id] && matches(p)),
     ].slice(0, words.length ? 40 : 100);
     list.replaceChildren(...(found.length
-      ? found.map((p) => h('button', { class: 'item', type: 'button', onclick: () => openPortion(p, meal) },
-        h('span', { class: 'grow' }, p.name, p.brand && h('span', { class: 'muted' }, p.brand)),
-        h('span', { class: 'num muted' }, `${fmt(p.per100.kcal)} kcal/100 g`)))
+      ? found.map((p) => productRow(p, p.brand, () => openPortion(p, meal)))
       : [h('p', { class: 'empty muted' }, words.length
-        ? 'Nie ma takiego produktu. Wpisz go ręcznie albo zeskanuj kod.'
-        : 'Tu pojawią się produkty, które zeskanujesz lub wpiszesz.')]));
+        ? 'Nie masz takiego produktu wśród swoich.'
+        : 'Tu pojawią się produkty, które dodasz.')]));
+    online.replaceChildren(...(searchWords(query).length > 1
+      ? [h('button', { class: 'btn primary', type: 'button', onclick: searchOnline }, 'Szukaj w Open Food Facts')] : []));
+  };
+  const searchOnline = async () => {
+    if (searchWords(query).length < 2) { toast('Wpisz co najmniej dwie litery.'); return; }
+    const status = h('p', { class: 'muted', role: 'status' }, 'Szukam w bazie…');
+    online.replaceChildren(status);
+    document.activeElement?.blur(); // chowa klawiaturę, która zasłania wyniki
+    try {
+      const found = await searchProducts(query);
+      if (!status.isConnected) return; // zmieniono tekst, zamknięto okno albo ruszyło nowe szukanie
+      status.textContent = found.length ? 'Z bazy Open Food Facts' : 'Nie ma takiego produktu w bazie. Spróbuj krótszej nazwy z polskimi znakami, zeskanuj kod albo wpisz go ręcznie.';
+      if (!found.length) return;
+      online.append(h('div', { class: 'list' }, found.map((p) => productRow(p,
+        [p.brand, p.quantity].filter(Boolean).join(' · '), () => lookUp(p.id, meal)))));
+      status.scrollIntoView({ block: 'start' });
+    } catch (e) {
+      if (!status.isConnected) return;
+      status.textContent = e.message;
+      online.append(h('button', { class: 'btn', type: 'button', onclick: searchOnline }, 'Spróbuj ponownie'));
+    }
   };
   show('');
   openSheet('Dodaj jedzenie', h('div', { class: 'stack' },
-    h('div', { class: 'search' },
-      textInput('Szukaj produktu', 'q', '', { decimal: false, type: 'search', oninput: (e) => show(e.target.value) }),
+    h('form', { class: 'search', noValidate: true, onsubmit: (e) => { e.preventDefault(); searchOnline(); } },
+      textInput('Szukaj produktu', 'q', '', {
+        decimal: false, type: 'search', enterKeyHint: 'search', oninput: (e) => show(e.target.value),
+      }),
       h('button', { class: 'btn primary square', type: 'button', 'aria-label': 'Skanuj kod', onclick: () => openScanner(meal) }, glyph('scan'))),
     h('button', { class: 'btn', type: 'button', onclick: () => openProductForm({}, meal) }, 'Wpisz ręcznie'),
-    list));
+    list, online));
 }
 
 /** Pola ilości i miary. Zwraca { nodes, read }, gdzie read() daje { grams, measure } albo null. */
