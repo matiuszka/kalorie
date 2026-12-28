@@ -19,6 +19,7 @@ Nowe wydanie pobiera się samo przy uruchomieniu z internetem. Gdy aplikacja cze
 ## Co potrafi
 
 - **Skanowanie:** EAN-8, EAN-13, UPC-A oraz QR i DataMatrix w standardzie GS1. Zwykły QR z linkiem reklamowym nie zawiera numeru produktu.
+- **Wyszukiwanie po nazwie:** wpisz nazwę lub markę pod plusem. Najpierw widać Twoje produkty, a „Szukaj w Open Food Facts” (albo „szukaj” na klawiaturze) sprawdza całą bazę. Produkty sprzedawane w Polsce są na początku.
 - **Miary:** porcja i całe opakowanie z bazy, a do tego własne, np. kromka, sztuka lub łyżka. Można zważyć kilka sztuk naraz, a aplikacja policzy wagę jednej.
 - **Wpisy ręczne:** na 100 g (produkt zostaje zapamiętany) albo za całą porcję.
 - **Treningi:** z ostatnich 14 dni, po otwarciu aplikacji i po powrocie do niej (nie częściej niż co 5 minut) oraz po „Odśwież”. Każdy można odznaczyć.
@@ -35,7 +36,7 @@ Nowe wydanie pobiera się samo przy uruchomieniu z internetem. Gdy aplikacja cze
 
 ## Dane i prywatność
 
-- Produkty pochodzą z [Open Food Facts](https://world.openfoodfacts.org) (licencja ODbL). Trafia tam tylko numer kodu.
+- Produkty pochodzą z [Open Food Facts](https://world.openfoodfacts.org) (licencja ODbL). Trafia tam tylko numer kodu albo szukana nazwa, dopiero gdy naciśniesz „Szukaj”.
 - Treningi pochodzą z [intervals.icu](https://intervals.icu).
 - Do intervals.icu trafiają tylko sumy dnia i waga, o ile podasz klucz. Zastępują to, co jest tam w tych polach. Lista produktów zostaje w telefonie.
 - Pełny dziennik i klucz API są tylko w pamięci przeglądarki telefonu. Klucza nie ma w repo ani w kopii zapasowej.

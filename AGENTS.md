@@ -50,6 +50,7 @@ Statyczna PWA dla jednej osoby, używana na iPhonie. Czysty HTML, CSS i JavaScri
 - Pola formularza muszą mieć czcionkę co najmniej 16 px, inaczej iOS powiększa stronę.
 - Daty licz lokalnie przez `dateKey` i `shiftDate`, nie przez `toISOString`.
 - Open Food Facts zwraca `product_quantity` tylko wtedy, gdy w `fields` jest też `quantity`. Zmianę listy pól sprawdź na żywym API, bo testy tego nie wykryją.
+- Szukanie po nazwie idzie do `search.openfoodfacts.org/search`, bo API v2 nie szuka w tekście. Pytaj tylko po naciśnięciu przycisku: szukanie przy każdej literze grozi blokadą adresu IP. Tekst przepuść przez `searchWords()`, bo wyszukiwarka czyta składnię Lucene. Tam `brands` jest listą („xx:Piątnica”), a w API v2 tekstem.
 - Treningi pobieramy z intervals.icu zamiast ze Stravy: kalorie są te same, a nie trzeba OAuth ani sekretu aplikacji. Aktywności, które intervals.icu ma ze Stravy, mogą przyjść bez kalorii.
 
 ## Zmiana i sprawdzenie

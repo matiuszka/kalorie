@@ -1,5 +1,5 @@
 import * as c from '../js/calc.js';
-import { fromOpenFoodFacts, groupActivities, toWellness } from '../js/api.js';
+import { fromOpenFoodFacts, fromSearch, groupActivities, toWellness } from '../js/api.js';
 import { FOODS } from '../js/foods.js';
 import { parseBackup } from '../js/store.js';
 import { VERSION } from '../js/version.js';
@@ -66,6 +66,16 @@ eq('porcja 100 g pominięta', c.servingMeasure('100g', 100), null);
 eq('brak porcji', c.servingMeasure('', null), null);
 eq('własna miara zastępuje', c.mergeMeasures([{ name: 'kromka', grams: 30 }], { name: 'kromka', grams: 38 }), [{ name: 'kromka', grams: 38 }]);
 eq('ilości', ['1,5', '1/2', '½', '1½', '1 1/4', '1/0', 'x', ''].map(c.amount), [1.5, 0.5, 0.5, 1.5, 1.25, null, null, null]);
+eq('szukanie: bez składni Lucene', c.searchWords(' Mleko "3,2%" OR brands:Łaciate (UHT)-1L. '), 'mleko 3,2 or brands łaciate uht 1l');
+eq('szukanie: same znaki', c.searchWords('"*?'), '');
+eq('szukanie: nazwa lub marka, Polska wyżej', c.searchQuery('Łaciate'),
+  '((łaciate OR brands:("xx:łaciate" OR "xx:Łaciate" OR "xx:ŁACIATE"))) OR (((łaciate OR brands:("xx:łaciate" OR "xx:Łaciate" OR "xx:ŁACIATE"))) AND countries:"en:poland")^50');
+eq('szukanie: marka bez przedrostka, bez nazwy odpada', fromSearch([
+  { code: '1', product_name: 'Skyr plain', product_name_pl: 'Skyr', brands: ['xx:Piątnica', 'xx:B'], quantity: '150 g', nutriments: { 'energy-kcal_100g': 63.4 } },
+  { code: '2' },
+  { code: '3', product_name: 'Baton', brands: null },
+]).map((p) => [p.id, p.name, p.brand, p.quantity, p.per100.kcal]), [['1', 'Skyr', 'Piątnica', '150 g', 63.4], ['3', 'Baton', '', '', null]]);
+eq('szukanie: brak wyników', fromSearch(undefined), []);
 eq('OFF: miary', fromOpenFoodFacts('1', { nutriments: {}, serving_size: '2 slices (50 g)', serving_quantity: '50', product_quantity: 500, product_quantity_unit: 'g' }).measures,
   [{ name: 'plaster', grams: 25 }, { name: 'opakowanie', grams: 500 }]);
 eq('wbudowane: unikalne id', new Set(FOODS.map((f) => f.id)).size, FOODS.length);
