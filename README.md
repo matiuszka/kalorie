@@ -23,6 +23,7 @@ Nowe wydanie pobiera się samo przy uruchomieniu z internetem. Gdy aplikacja cze
 - **Opakowanie:** po skanie widać jego wagę i kalorie, a zjedzoną część można podać w procentach. Gdy baza nie zna wagi, wystarczy raz przepisać ją z etykiety.
 - **Miary:** porcja z bazy, a do tego własne, np. kromka, sztuka lub łyżka. Można zważyć kilka sztuk naraz, a aplikacja policzy wagę jednej.
 - **Wpisy ręczne:** na 100 g (produkt zostaje zapamiętany) albo za całą porcję.
+- **Posiłki z rozmowy:** opisz Claude w projekcie, co zjadłeś, albo pokaż zdjęcie. Claude szacuje kalorie i makro, a wpis pojawia się w dzienniku po otwarciu aplikacji. Ilość można potem poprawić jak w każdym wpisie. Wymaga klucza intervals.icu w ustawieniach. Aplikacja odbiera posiłki z ostatnich 14 dni.
 - **Treningi:** z ostatnich 14 dni, po otwarciu aplikacji i po powrocie do niej (nie częściej niż co 5 minut) oraz po „Odśwież”. Każdy można odznaczyć.
 - **Wysyłka do Intervals.icu:** kalorie, białko, tłuszcz i węglowodany zjedzone danego dnia trafiają tam po każdej zmianie w dzienniku, a waga po zmianie w ustawieniach. Bez internetu czekają na następną okazję. „Wyślij teraz” na dole dnia wysyła też starsze dni. Automat można wyłączyć w ustawieniach.
 - **Tydzień:** kalorie każdego dnia względem celu, a do tego średnia dzienna, bilans, średnie makro i suma treningów. Dotknij dnia, aby go otworzyć.
@@ -40,6 +41,7 @@ Nowe wydanie pobiera się samo przy uruchomieniu z internetem. Gdy aplikacja cze
 - Produkty pochodzą z [Open Food Facts](https://world.openfoodfacts.org) (licencja ODbL). Trafia tam tylko numer kodu albo szukana nazwa, dopiero gdy naciśniesz „Szukaj”.
 - Treningi pochodzą z [intervals.icu](https://intervals.icu).
 - Do intervals.icu trafiają tylko sumy dnia i waga, o ile podasz klucz. Zastępują to, co jest tam w tych polach. Lista produktów zostaje w telefonie.
+- Wyjątkiem są posiłki z rozmowy: Claude zapisuje je w kalendarzu intervals.icu jako notatkę „Posiłki z rozmowy”, skąd odbiera je aplikacja. Notatkę można potem usunąć, wpis w dzienniku zostanie.
 - Pełny dziennik i klucz API są tylko w pamięci przeglądarki telefonu. Klucza nie ma w repo ani w kopii zapasowej.
 
 ## Uruchomienie lokalne

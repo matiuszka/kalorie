@@ -8,6 +8,16 @@ export function num(value) {
   return Number(s);
 }
 
+/** Kalorie i makro z danych z zewnątrz albo null, gdy czegoś brakuje lub jest ujemne. */
+export function macros(v) {
+  const out = {};
+  for (const k of ['kcal', 'protein', 'fat', 'carbs']) {
+    out[k] = num(v?.[k]);
+    if (out[k] === null || out[k] < 0) return null;
+  }
+  return out;
+}
+
 export function dateKey(d = new Date()) {
   const p = (n) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
@@ -144,6 +154,42 @@ export function unsentRecords(state, link, today, all) {
   return [...new Set(keys)].filter((d) => d <= today).sort()
     .map((d) => dayRecord(state, link, d))
     .filter((r) => r && link.sent[r.day] !== JSON.stringify(r));
+}
+
+// --- posiłki z rozmowy ----------------------------------------------------
+
+/**
+ * Dopisuje do dziennika posiłki z `mealsFromNotes`. Każdy wchodzi raz, a ponownie tylko z wyższym `rev`,
+ * czyli po poprawce w rozmowie. Wpis usunięty w aplikacji nie wraca. Zwraca zmienione dni i nazwy.
+ */
+export function applyMeals({ diary, inbox }, meals, newId) {
+  const days = new Set();
+  const names = [];
+  for (const { day, id, rev, removed, meal, name, values, grams } of meals) {
+    const known = Object.hasOwn(inbox, id);
+    if (known && inbox[id] >= rev) continue;
+    inbox[id] = rev;
+    const list = diary[day] || [];
+    const entry = list.find((e) => e.from === id);
+    if (removed ? !entry : known && !entry) continue;
+    days.add(day);
+    if (removed) {
+      list.splice(list.indexOf(entry), 1);
+      if (!list.length) delete diary[day];
+      continue;
+    }
+    names.push(name);
+    // Z gramaturą ilość da się potem poprawić w aplikacji, a kalorie i makro przeliczą się same.
+    const food = grams > 0
+      ? { grams, per100: Object.fromEntries(Object.entries(values).map(([k, v]) => [k, (v / grams) * 100])), productId: '' }
+      : { total: values };
+    if (entry) {
+      // Ten sam obiekt, bo może być właśnie otwarty w oknie edycji.
+      for (const k of ['total', 'per100', 'grams', 'measure', 'productId']) delete entry[k];
+      Object.assign(entry, { meal, name, ...food });
+    } else (diary[day] ||= []).push({ id: newId(), from: id, meal, name, ...food });
+  }
+  return { days: [...days], names };
 }
 
 /** Czy kalorie z grubsza zgadzają się z makro (błonnik, alkohol i słodziki dają odchyłki). */

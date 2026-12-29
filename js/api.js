@@ -1,4 +1,4 @@
-import { num, servingMeasure, mergeMeasures, PACK, searchQuery } from './calc.js';
+import { num, macros, servingMeasure, mergeMeasures, PACK, searchQuery } from './calc.js';
 
 async function get(url, options = {}) {
   const ctrl = new AbortController();
@@ -86,6 +86,27 @@ export async function fetchActivities(key, oldest, newest) {
     oldest, newest: `${newest}T23:59:59`, fields: 'id,name,type,start_date_local,calories,source',
   });
   return groupActivities(await (await intervals(key, `activities?${q}`)).json());
+}
+
+/** Posiłki, które Claude zapisał z rozmowy jako notatki w kalendarzu (tools/posilki.py). */
+export async function fetchMeals(key, oldest, newest) {
+  const q = new URLSearchParams({ oldest, newest, category: 'NOTE', fields: 'id,start_date_local,description' });
+  return mealsFromNotes(await (await intervals(key, `events?${q}`)).json());
+}
+
+/** Zwykłe notatki i uszkodzone pozycje są pomijane. */
+export function mealsFromNotes(events) {
+  return events.flatMap((e) => {
+    const day = String(e.start_date_local || '').slice(0, 10);
+    let list;
+    try { list = JSON.parse(/^kalorie:(\[.*\])\s*$/m.exec(e.description || '')[1]); } catch { return []; }
+    return list.map((m) => ({
+      day, id: String(m?.id), rev: num(m?.rev), removed: !!m?.removed,
+      meal: String(m?.meal ?? '').slice(0, 40), name: String(m?.name ?? '').trim().slice(0, 120),
+      values: macros(m), grams: num(m?.grams),
+    }));
+  }).filter((m) => /^\d{4}-\d\d-\d\d$/.test(m.day) && /^[a-z0-9]{1,40}$/.test(m.id) && m.rev > 0
+    && (m.removed || (m.meal && m.name && m.values)));
 }
 
 async function intervals(key, path, { headers, ...options } = {}) {
