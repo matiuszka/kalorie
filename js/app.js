@@ -1,10 +1,10 @@
 import {
   num, dateKey, shiftDate, estimateBase, activityKcal, targets, entryValues, sumEntries, looksWrong, parseCode,
   mergeMeasures, amount, weekStart, weekDays, weekSummary, unsentRecords, versionIn,
-  PACK, packShare, searchWords,
+  PACK, packShare, searchWords, applyMeals,
 } from './calc.js';
 import { state, save, getKey, setKey, uid, exportJson, parseBackup, replaceState, linkOf } from './store.js';
-import { findProduct, searchProducts, fetchActivities } from './api.js';
+import { findProduct, searchProducts, fetchActivities, fetchMeals } from './api.js';
 import { BACKENDS } from './backends.js';
 import { FOODS } from './foods.js';
 import { VERSION } from './version.js';
@@ -20,6 +20,8 @@ let day = today;
 let week = null; // poniedziałek oglądanego tygodnia albo null, gdy widać dzień
 let syncing = false;
 let syncError = '';
+let receiving = false;
+let receiveError = '';
 let lastAttempt = 0;
 const sending = new Set(); // id miejsc, do których właśnie wysyłamy
 const sendErrors = {};
@@ -74,9 +76,9 @@ function persist() {
   return false;
 }
 
-/** Zapis po zmianie wpisów z oglądanego dnia: dzień trafia też do wysłania. */
-function persistDiary() {
-  for (const b of BACKENDS) linkOf(b.id).queue[day] = true;
+/** Zapis po zmianie wpisów, zwykle z oglądanego dnia: zmienione dni trafiają też do wysłania. */
+function persistDiary(days = [day]) {
+  for (const b of BACKENDS) for (const d of days) linkOf(b.id).queue[d] = true;
   const ok = persist();
   if (ok) sendChanged();
   return ok;
@@ -355,7 +357,7 @@ function activitySection(acts) {
     h('div', { class: 'head' }, h('h2', {}, 'Treningi'),
       hasKey && h('button', { class: 'link', disabled: syncing, onclick: () => sync(true) }, syncing ? 'Pobieram…' : 'Odśwież')),
     h('div', { class: 'list' }, body),
-    syncError && h('p', { class: 'warn' }, syncError));
+    [...new Set([syncError, receiveError])].filter(Boolean).map((text) => h('p', { class: 'warn' }, text)));
 }
 
 function mealSection(meal, entries) {
@@ -375,7 +377,32 @@ function mealSection(meal, entries) {
 
 // --- treningi -------------------------------------------------------------
 
+/** Posiłki z rozmowy z Claude. Bez limitu 5 minut, bo zwykle wraca się tu prosto z rozmowy. */
+async function receive() {
+  const key = getKey();
+  if (!key || receiving || navigator.onLine === false) return;
+  receiving = true;
+  const before = receiveError;
+  receiveError = '';
+  try {
+    const meals = await fetchMeals(key, shiftDate(today, -14), today);
+    if (key === getKey()) {
+      const seen = JSON.stringify(state.inbox);
+      const { days, names } = applyMeals(state, meals, uid);
+      if (days.length) {
+        if (persistDiary(days) && names.length) toast(names.length === 1 ? `Z rozmowy: ${names[0]}` : `Posiłki z rozmowy: ${names.length}`);
+        render();
+      } else if (seen !== JSON.stringify(state.inbox)) persist();
+    }
+  } catch (e) {
+    receiveError = e.message;
+  }
+  receiving = false;
+  if (receiveError !== before) render();
+}
+
 async function sync(manual = false) {
+  receive();
   const key = getKey();
   if (!key || syncing) return;
   if (!manual && Date.now() - lastAttempt < 5 * 60 * 1000) return;
@@ -836,12 +863,14 @@ function openEntry(entry) {
     if (persistDiary()) sheet.close();
     render();
   },
+  entry.from && h('p', { class: 'muted' }, 'Szacunek z rozmowy z Claude.'),
   ...(entry.total ? [macroInputs(entry.total)] : picker.nodes),
   mealSelect(entry.meal),
   h('button', { class: 'btn primary' }, 'Zapisz'),
   h('button', {
     class: 'btn danger', type: 'button', onclick: () => {
-      list.splice(list.indexOf(entry), 1);
+      // Wpisu może już nie być, gdy w tym czasie wycofano go w rozmowie.
+      if (list.includes(entry)) list.splice(list.indexOf(entry), 1);
       if (!list.length) delete state.diary[day];
       if (persistDiary()) sheet.close();
       render();
@@ -1010,7 +1039,7 @@ document.addEventListener('visibilitychange', () => {
   else if (camera) sheet.close(); // iOS i tak zatrzymuje kamerę w tle
 });
 
-window.addEventListener('online', () => { sendChanged(); checkVersion(); });
+window.addEventListener('online', () => { receive(); sendChanged(); checkVersion(); });
 
 render();
 sync();

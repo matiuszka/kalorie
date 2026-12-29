@@ -1,5 +1,5 @@
 import * as c from '../js/calc.js';
-import { fromOpenFoodFacts, fromSearch, groupActivities, toWellness } from '../js/api.js';
+import { fromOpenFoodFacts, fromSearch, groupActivities, mealsFromNotes, toWellness } from '../js/api.js';
 import { FOODS } from '../js/foods.js';
 import { parseBackup } from '../js/store.js';
 import { VERSION } from '../js/version.js';
@@ -117,6 +117,26 @@ const gone = (sent) => c.unsentRecords({ diary: {}, weights: {} }, { sent, queue
 eq('wysyłka: usunięty dzień jest czyszczony', gone({ '2026-12-21': JSON.stringify(auto[0]) }).map(toWellness), [{ id: '2026-12-21', kcalConsumed: -1, carbohydrates: -1, protein: -1, fatTotal: -1 }]);
 eq('wysyłka: niewysłany i już wyczyszczony dzień pomijany', [gone({}), gone({ '2026-12-21': '{"day":"2026-12-21","clear":true}' }), gone({ '2026-12-21': '{"day":"2026-12-21","weight":80}' })], [[], [], []]);
 
+const note = (list, day = '2026-12-21') => ({ start_date_local: `${day}T00:00:00`, description: `Obiad: opis\n\nkalorie:${JSON.stringify(list)}` });
+const soup = { id: 'a1', rev: 1, meal: 'Obiad', name: 'Żurek "z" <b>', grams: 400, kcal: 300, protein: 12, fat: 16, carbs: 28 };
+const parsed = mealsFromNotes([note([soup]), { start_date_local: '2026-12-21T00:00:00', description: 'Zwykła notatka' }, { start_date_local: '2026-12-21T00:00:00' }, { description: 'kalorie:[zepsute]' },
+  note([null, { ...soup, id: '__proto__' }, { ...soup, kcal: -1 }, { ...soup, fat: undefined }, { ...soup, name: ' ' }, { ...soup, rev: 0 }])]);
+eq('rozmowa: tylko poprawne posiłki', parsed, [{ day: '2026-12-21', id: 'a1', rev: 1, removed: false, meal: 'Obiad', name: 'Żurek "z" <b>', values: { kcal: 300, protein: 12, fat: 16, carbs: 28 }, grams: 400 }]);
+const chat = { diary: { '2026-12-21': [{ id: 'x', meal: 'Obiad', name: 'mój', total: per100 }] }, inbox: {} };
+const receive = (...list) => c.applyMeals(chat, mealsFromNotes([note(list)]), () => 'nowe');
+const kcals = () => (chat.diary['2026-12-21'] || []).map((e) => Math.round(c.entryValues(e).kcal));
+eq('rozmowa: nowy posiłek', [receive(soup), kcals()], [{ days: ['2026-12-21'], names: ['Żurek "z" <b>'] }, [200, 300]]);
+eq('rozmowa: drugi raz nic nie zmienia', [receive(soup).days, kcals()], [[], [200, 300]]);
+chat.diary['2026-12-21'][1].grams = 200;
+eq('rozmowa: ilość poprawiona w aplikacji zostaje', [receive(soup).days, kcals()], [[], [200, 150]]);
+const open = chat.diary['2026-12-21'][1];
+eq('rozmowa: poprawka zmienia ten sam wpis', [receive({ ...soup, rev: 2, grams: undefined, kcal: 500 }).days.length, kcals(), open.total.kcal, open.id, 'grams' in open], [1, [200, 500], 500, 'nowe', false]);
+eq('rozmowa: wycofany posiłek', [receive({ id: 'a1', rev: 3, removed: true }), kcals()], [{ days: ['2026-12-21'], names: [] }, [200]]);
+receive({ ...soup, id: 'b2' });
+chat.diary['2026-12-21'].pop();
+eq('rozmowa: usunięty w aplikacji nie wraca', [receive({ ...soup, id: 'b2', rev: 2 }).days, kcals()], [[], [200]]);
+eq('rozmowa: wycofany przed odebraniem', [receive({ id: 'c3', rev: 2, removed: true }).days, chat.inbox], [[], { a1: 3, b2: 2, c3: 2 }]);
+
 eq('wersja: numer z pliku na serwerze', c.versionIn(await (await fetch('../js/version.js', { cache: 'no-store' })).text()), VERSION);
 eq('wersja: obca strona zamiast pliku', c.versionIn('<!doctype html><title>Zaloguj się do Wi-Fi</title>'), null);
 
@@ -127,8 +147,10 @@ const withMeasures = parseBackup(JSON.stringify({ app: 'kalorie', version: 1, di
 eq('kopia zachowuje miary', [withMeasures.diary['2026-01-01'][0].measure, withMeasures.products.a.measures, withMeasures.products.b.measures], [{ name: 'kromka', amount: 2 }, [{ name: 'kromka', grams: 38, own: true }], undefined]);
 const withSync = parseBackup(JSON.stringify({ app: 'kalorie', version: 1, diary: {}, settings: { autoSend: 0 }, weights: { '2026-01-01': 80, x: 1 }, sync: { intervals: { sent: { '2026-01-01': '{}' }, queue: { '2026-01-02': true }, at: 5 } } }));
 eq('kopia: wagi i wysyłka', [withSync.settings.autoSend, withSync.weights, withSync.sync], [0, { '2026-01-01': 80 }, { intervals: { sent: { '2026-01-01': '' }, queue: { '2026-01-02': true }, at: null } }]);
+const withChat = parseBackup(JSON.stringify({ app: 'kalorie', version: 1, inbox: { a1: 2, b2: 'x' }, diary: { '2026-01-01': [{ meal: 'Obiad', name: 'x', from: 'a1', total: per100 }] } }));
+eq('kopia: posiłki z rozmowy', [withChat.inbox, withChat.diary['2026-01-01'][0].from], [{ a1: 2 }, 'a1']);
 const old = parseBackup('{"app":"kalorie","version":1,"diary":{}}');
-eq('stara kopia bez wysyłki', [old.settings.autoSend, old.weights, old.sync], [1, {}, {}]);
+eq('stara kopia bez wysyłki', [old.settings.autoSend, old.weights, old.sync, old.inbox], [1, {}, {}, {}]);
 
 document.getElementById('out').textContent = `${failed ? `NIEPOWODZENIA: ${failed}` : `Wszystkie testy przeszły (${out.length})`}\n\n${out.join('\n')}`;
 document.title = failed ? 'BŁĄD' : 'OK';

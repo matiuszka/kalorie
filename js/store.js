@@ -1,5 +1,5 @@
 // Wszystkie dane są tylko w tym urządzeniu (localStorage).
-import { num } from './calc.js';
+import { num, macros } from './calc.js';
 
 const KEY = 'kalorie:v1';
 const SECRET = 'kalorie:intervals-key';
@@ -12,6 +12,7 @@ const empty = () => ({
   activities: {},
   excluded: {},
   weights: {}, // waga z dnia, w którym zmieniono ją w ustawieniach
+  inbox: {}, // posiłki odebrane z rozmowy z Claude: id i numer ostatniej poprawki
   sync: {}, // stan wysyłki osobno dla każdego miejsca z backends.js
   lastSync: null,
 });
@@ -51,16 +52,6 @@ export const uid = () => `${Date.now().toString(36)}${Math.random().toString(36)
 /** Kopia zapasowa. Klucz intervals.icu celowo do niej nie trafia. */
 export const exportJson = () => JSON.stringify({ app: 'kalorie', ...state }, null, 1);
 
-const macros = (v) => {
-  if (!isObj(v)) return null;
-  const out = {};
-  for (const k of ['kcal', 'protein', 'fat', 'carbs']) {
-    out[k] = num(v[k]);
-    if (out[k] === null || out[k] < 0) return null;
-  }
-  return out;
-};
-
 const text = (v, max = 40) => String(v ?? '').trim().slice(0, max);
 
 const measureList = (list) => (Array.isArray(list) ? list : [])
@@ -90,7 +81,7 @@ export function parseBackup(text) {
       const per100 = macros(e?.per100);
       const grams = num(e?.grams);
       if (!total && !(per100 && grams !== null)) throw new Error('Kopia jest uszkodzona.');
-      const common = { id: uid(), meal: String(e.meal), name: String(e.name) };
+      const common = { id: uid(), meal: String(e.meal), name: String(e.name), ...(e.from ? { from: String(e.from) } : {}) };
       return total ? { ...common, total } : { ...common, per100, grams, productId: String(e.productId ?? ''), measure: usedMeasure(e.measure) };
     });
   }
@@ -114,6 +105,7 @@ export function parseBackup(text) {
   for (const [day, kg] of Object.entries(isObj(d.weights) ? d.weights : {})) {
     if (DAY.test(day) && num(kg) > 0) out.weights[day] = num(kg);
   }
+  for (const [id, rev] of Object.entries(isObj(d.inbox) ? d.inbox : {})) if (num(rev) > 0) out.inbox[id] = num(rev);
   // Nie wiadomo, co wysłano po zrobieniu kopii, więc każdy dzień liczy się jako niewysłany.
   for (const [id, link] of Object.entries(isObj(d.sync) ? d.sync : {})) {
     const days = (o) => Object.keys(isObj(o) ? o : {}).filter((day) => DAY.test(day));

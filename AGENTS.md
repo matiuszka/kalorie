@@ -15,6 +15,7 @@ Statyczna PWA dla jednej osoby, używana na iPhonie. Czysty HTML, CSS i JavaScri
 | `js/version.js` | Numer wydania, po którym aplikacja poznaje nową wersję. |
 | `js/app.js` | Ekrany i zdarzenia. |
 | `sw.js` | Tryb offline. |
+| `tools/posilki.py` | Zapis posiłków z rozmowy, które aplikacja sama odbiera. |
 | `tests/tests.js` | Testy obliczeń uruchamiane w przeglądarce. |
 | `tests/ui.js` | Testy układu: prawdziwe ekrany w ramkach 320–440 px, na zmyślonych danych. |
 
@@ -42,6 +43,17 @@ Statyczna PWA dla jednej osoby, używana na iPhonie. Czysty HTML, CSS i JavaScri
 - Automatycznie idą tylko dni z `queue`. Starsze wysyła przycisk, bo nadpisują to, co już jest na koncie.
 - Waga idzie tylko z datą jej zmiany w ustawieniach (`state.weights`), żeby nie udawać codziennego ważenia.
 - W intervals.icu pole liczbowe czyści wartość -1. `null` nic nie zmienia.
+
+## Posiłki z rozmowy
+
+Gdy właściciel mówi lub pokazuje na zdjęciu, co zjadł, oszacuj to i zapisz przez `tools/posilki.py` (opis użycia jest w pliku). Nie trzeba do tego zmian w kodzie ani commita.
+
+- Ustal składniki i gramaturę, a wartości na 100 g weź z etykiety, Open Food Facts albo USDA. Policz sumę za porcję i podaj `--gramy`, żeby ilość dało się poprawić w aplikacji.
+- Dzień i posiłek bierz z czasu lokalnego właściciela, nie z zegara kontenera. Dopytaj tylko wtedy, gdy brak informacji mocno zmienia wynik.
+- W odpowiedzi podaj kalorie, makro i przyjęte założenia, żeby łatwo było je poprawić. Poprawka to `popraw`, nie drugi wpis.
+- Droga: notatka w kalendarzu intervals.icu, jedna na dzień, z linią `kalorie:[…]`. Aplikacja czyta ją w `receive()` i niczego tam nie usuwa ani nie zmienia.
+- `state.inbox[id]` pamięta odebrany `rev`, a `entry.from` łączy wpis z posiłkiem. Wyższy `rev` nadpisuje wpis, a wpis usunięty w aplikacji nie wraca.
+- Posiłków nie zapisuj w repo ani w pamięci projektu.
 
 ## Pułapki
 

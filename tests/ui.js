@@ -41,6 +41,10 @@ const hits = [
   { code: '5900512300115', product_name: 'Płatki' },
 ];
 const found = (list) => (url) => new Response(url.includes('search.') ? JSON.stringify({ hits: list }) : '[]');
+const fromChat = (url) => new Response(url.includes('/events?') ? JSON.stringify([{
+  start_date_local: '2026-09-30T00:00:00',
+  description: `kalorie:${JSON.stringify([{ id: 'a1', rev: 1, meal: 'Kolacja', name: 'Makaron z sosem pomidorowym, kurczakiem i parmezanem', grams: 450, kcal: 720, protein: 48, fat: 18, carbs: 90 }])}`,
+}]) : '[]');
 const typeQuery = async (p) => {
   p.click('#manual');
   await p.settle();
@@ -59,6 +63,8 @@ const SCREENS = [
   { name: 'niewysłane dni', data: full, key: 'atrapa' },
   { name: 'po wysłaniu', data: full, key: 'atrapa', open: (p) => p.click('Wyślij teraz') },
   { name: 'błąd wysyłki', data: full, key: 'atrapa', network: () => new Response('', { status: 401 }), open: (p) => p.click('Wyślij teraz') },
+  { name: 'posiłek z rozmowy', data: full, key: 'atrapa', network: fromChat },
+  { name: 'wpis z rozmowy', data: full, key: 'atrapa', network: fromChat, open: (p) => p.click('Makaron z sosem') },
   { name: 'tydzień', data: full, open: (p) => p.click('Tydzień') },
   { name: 'tydzień ponad limit', data: over, open: (p) => p.click('Tydzień') },
   { name: 'tydzień na przełomie miesięcy', data: full, open: (p) => { p.click('Tydzień'); for (let i = 0; i < 4; i += 1) p.click('Poprzedni tydzień'); } },
