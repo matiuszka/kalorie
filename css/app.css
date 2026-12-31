@@ -79,6 +79,8 @@ section { margin-top: 26px; }
 .item input[type=checkbox] { width: 24px; height: 24px; accent-color: var(--accent); flex: none; }
 .check { display: flex; align-items: flex-start; gap: 12px; min-height: 44px; }
 .check input { width: 24px; height: 24px; margin: 0; accent-color: var(--accent); flex: none; }
+.item .check { align-items: center; }
+.item .check .muted { margin-top: 0; }
 .check .muted { display: block; margin-top: 3px; }
 .empty { padding: 14px; }
 .update { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; padding: 10px 10px 10px 16px; border-radius: 16px; background: var(--card); }

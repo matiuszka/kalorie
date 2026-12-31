@@ -31,6 +31,14 @@ const days = (value) => Object.fromEntries(['2026-09-30', '2026-09-29', '2026-09
 const full = { version: 1, settings, products, diary: days(meals), activities: days(activities), excluded: {} };
 const over = { ...full, settings: { ...settings, baseKcal: 1500 }, activities: {}, diary: days([...meals, ...meals.map((e) => ({ ...e, id: `${e.id}2` }))]) };
 
+const salmon = { ...product, id: 'fish', name: 'Łosoś atlantycki wędzony na zimno w plastrach', measures: [] };
+const fish = { ...full, products: { fish: salmon }, diary: days([...meals, { ...entry('Kolacja', salmon.name, 120), productId: 'fish' }]) };
+const pills = [
+  { id: 'omega3', name: 'Omega 3', dose: '1 porcja', active: true, fish: true },
+  { id: 'k', name: 'Bardzo długa nazwa suplementu na 40 znaków', dose: 'Dawka podzielona na trzy części po posiłku', active: true, fish: false },
+  { id: 'a', name: 'Ashwagandha', dose: '', active: false, fish: false },
+];
+
 // --- ekrany -----------------------------------------------------------------
 
 const settingsOpen = async (p) => { p.click('Ustawienia'); await p.settle(); p.doc.querySelectorAll('details').forEach((d) => { d.open = true; }); };
@@ -65,6 +73,13 @@ const SCREENS = [
   { name: 'błąd wysyłki', data: full, key: 'atrapa', network: () => new Response('', { status: 401 }), open: (p) => p.click('Wyślij teraz') },
   { name: 'posiłek z rozmowy', data: full, key: 'atrapa', network: fromChat },
   { name: 'wpis z rozmowy', data: full, key: 'atrapa', network: fromChat, open: (p) => p.click('Makaron z sosem') },
+  { name: 'ryba w dzienniku', data: { ...fish, supplements: pills } },
+  { name: 'omega 3 z ryby', data: { ...fish, supplements: pills }, open: (p) => p.doc.querySelector('[data-supplement=omega3]').click() },
+  { name: 'dodawanie ryby', data: { ...fish, diary: {} }, open: (p) => pickProduct(p, 'Łosoś') },
+  { name: 'suplementy', data: { ...full, supplements: pills }, open: (p) => p.click('Zmień suplementy') },
+  { name: 'suplementy, wszystkie usunięte', data: { ...full, supplements: [] }, open: (p) => p.click('Zmień suplementy') },
+  { name: 'popraw suplement', data: { ...full, supplements: pills }, open: async (p) => { p.click('Zmień suplementy'); await p.settle(); p.click('Popraw: Omega 3'); } },
+  { name: 'nowy suplement', data: full, open: async (p) => { p.click('Zmień suplementy'); await p.settle(); p.click('Dodaj suplement'); } },
   { name: 'tydzień', data: full, open: (p) => p.click('Tydzień') },
   { name: 'tydzień ponad limit', data: over, open: (p) => p.click('Tydzień') },
   { name: 'tydzień na przełomie miesięcy', data: full, open: (p) => { p.click('Tydzień'); for (let i = 0; i < 4; i += 1) p.click('Poprzedni tydzień'); } },

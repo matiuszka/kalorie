@@ -44,6 +44,12 @@ Statyczna PWA dla jednej osoby, używana na iPhonie. Czysty HTML, CSS i JavaScri
 - Waga idzie tylko z datą jej zmiany w ustawieniach (`state.weights`), żeby nie udawać codziennego ważenia.
 - W intervals.icu pole liczbowe czyści wartość -1. `null` nic nie zmienia.
 
+## Suplementy
+
+- `state.supplements` to lista `{ id, name, dose, active, fish }`, a `state.taken[dzień][id]` to `true` (wzięty) albo `'fish'` (zastąpiony tłustą rybą). Widok dnia składa `supplementDay()`.
+- Ryba tylko podpowiada, zaznacza zawsze użytkownik. Zaliczenie rybą działa, dopóki ryba jest w dzienniku tego dnia. Rozpoznaje ją po nazwie `isOilyFish()`.
+- Odhaczenia zapisuje `persist()`, nie `persistDiary()`, bo nigdzie ich nie wysyłamy. Dawek użytkownika nie wpisuj do kodu.
+
 ## Posiłki z rozmowy
 
 Gdy właściciel mówi lub pokazuje na zdjęciu, co zjadł, oszacuj to i zapisz przez `tools/posilki.py` (opis użycia jest w pliku). Nie trzeba do tego zmian w kodzie ani commita.

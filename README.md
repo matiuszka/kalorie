@@ -27,6 +27,7 @@ Nowe wydanie pobiera się samo przy uruchomieniu z internetem. Gdy aplikacja cze
 - **Treningi:** z ostatnich 14 dni, po otwarciu aplikacji i po powrocie do niej (nie częściej niż co 5 minut) oraz po „Odśwież”. Każdy można odznaczyć.
 - **Wysyłka do Intervals.icu:** kalorie, białko, tłuszcz i węglowodany zjedzone danego dnia trafiają tam po każdej zmianie w dzienniku, a waga po zmianie w ustawieniach. Bez internetu czekają na następną okazję. „Wyślij teraz” na dole dnia wysyła też starsze dni. Automat można wyłączyć w ustawieniach.
 - **Tydzień:** kalorie każdego dnia względem celu, a do tego średnia dzienna, bilans, średnie makro i suma treningów. Dotknij dnia, aby go otworzyć.
+- **Suplementy:** lista do odhaczania na dole dnia. Pod „Zmień” włączasz te, które teraz bierzesz, wpisujesz dawki i dodajesz własne. Wyłączony na czas przerwy znika z dnia, a dawne odhaczenia zostają. Gdy w dzienniku jest tłusta ryba (np. łosoś, makrela, śledź), aplikacja podpowie, że omega 3 można zaliczyć rybą. Tę samą możliwość masz przy dodawaniu ryby. Odhaczenia zostają w telefonie.
 - **Offline:** dziennik i zapisane produkty działają bez internetu.
 
 ## Jak liczy
