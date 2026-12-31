@@ -1,7 +1,7 @@
 import {
   num, dateKey, shiftDate, estimateBase, activityKcal, targets, entryValues, sumEntries, looksWrong, parseCode,
   mergeMeasures, amount, weekStart, weekDays, weekSummary, unsentRecords, versionIn,
-  PACK, packShare, searchWords, applyMeals,
+  PACK, packShare, searchWords, applyMeals, plain, isOilyFish, supplementDay,
 } from './calc.js';
 import { state, save, getKey, setKey, uid, exportJson, parseBackup, replaceState, linkOf } from './store.js';
 import { findProduct, searchProducts, fetchActivities, fetchMeals } from './api.js';
@@ -252,6 +252,7 @@ function renderDay() {
     // Wpisy z posiłkiem spoza listy (np. ze starej kopii) nie mogą zniknąć z ekranu.
     ...[...new Set(entries.map((e) => e.meal))].filter((m) => !MEALS.includes(m))
       .map((m) => mealSection(m, entries.filter((e) => e.meal === m))),
+    supplementSection(),
     ...BACKENDS.filter((b) => b.ready()).map(sendSection),
   );
 }
@@ -375,6 +376,74 @@ function mealSection(meal, entries) {
     })));
 }
 
+// --- suplementy -----------------------------------------------------------
+
+/** `how`: true to wzięty, 'fish' to zastąpiony rybą, a false usuwa odhaczenie. */
+function markSupplement(id, how) {
+  const marks = (state.taken[day] ||= {});
+  if (how) marks[id] = how; else delete marks[id];
+  if (!Object.keys(marks).length) delete state.taken[day];
+}
+
+function supplementSection() {
+  const list = supplementDay(state, day);
+  return h('section', {},
+    h('div', { class: 'head' }, h('h2', {}, 'Suplementy'),
+      list.length > 0 && h('span', { class: 'num sum' }, `${list.filter((s) => s.done).length} z ${list.length}`),
+      h('button', { class: 'link', 'aria-label': 'Zmień suplementy', onclick: openSupplements }, 'Zmień')),
+    h('div', { class: 'list' }, list.length ? list.map((s) => h('label', { class: 'item' },
+      h('input', {
+        type: 'checkbox', checked: s.done, 'data-supplement': s.id,
+        onchange: (e) => {
+          markSupplement(s.id, e.target.checked && (s.eaten ? 'fish' : true));
+          persist();
+          render();
+        },
+      }),
+      h('span', { class: 'grow' }, s.name,
+        s.byFish ? h('span', { class: 'muted' }, `Z ryby: ${s.eaten}`)
+          : s.eaten && !s.done ? h('span', { class: 'muted' }, `W dzienniku jest ryba: ${s.eaten}. Możesz pominąć suplement i zaznaczyć.`)
+            : s.dose && h('span', { class: 'muted' }, s.dose))))
+      : h('p', { class: 'empty muted' }, 'Nie masz włączonych suplementów.')));
+}
+
+/** Lista wszystkich suplementów. Wyłączony znika z kolejnych dni, a dawne odhaczenia zostają. */
+function openSupplements() {
+  openSheet('Suplementy', h('div', { class: 'stack' },
+    h('p', { class: 'muted' }, 'Zaznacz te, które teraz bierzesz. W czasie przerwy wystarczy odznaczyć.'),
+    state.supplements.length > 0 && h('div', { class: 'list' }, state.supplements.map((s) => h('div', { class: 'item' },
+      h('label', { class: 'check grow' },
+        h('input', { type: 'checkbox', checked: s.active, onchange: (e) => { s.active = e.target.checked; persist(); render(); } }),
+        h('span', {}, s.name, s.dose && h('span', { class: 'muted' }, s.dose))),
+      h('button', { class: 'link', type: 'button', 'aria-label': `Popraw: ${s.name}`, onclick: () => openSupplement(s) }, 'Popraw')))),
+    h('button', { class: 'btn', type: 'button', onclick: () => openSupplement() }, 'Dodaj suplement')));
+}
+
+function openSupplement(known) {
+  const s = known || { id: uid(), name: '', dose: '', active: true, fish: false };
+  const done = () => { if (persist()) openSupplements(); render(); };
+  openSheet(known ? known.name : 'Nowy suplement', form((f) => {
+    const name = f.name.value.trim();
+    if (!name) { f.name.focus(); toast('Wpisz nazwę.'); return; }
+    Object.assign(s, { name, dose: f.dose.value.trim(), fish: f.fish.checked });
+    if (!known) state.supplements.push(s);
+    done();
+  },
+  textInput('Nazwa', 'name', s.name, { decimal: false, maxLength: 40 }),
+  textInput('Dawka (opcjonalnie)', 'dose', s.dose, { decimal: false, maxLength: 40, hint: 'Np. 1 porcja rano.' }),
+  h('label', { class: 'check' },
+    h('input', { type: 'checkbox', name: 'fish', checked: s.fish }),
+    h('span', {}, 'Może go zastąpić tłusta ryba',
+      h('span', { class: 'muted' }, 'Gdy w dzienniku będzie np. łosoś, makrela albo śledź, aplikacja to podpowie.'))),
+  h('button', { class: 'btn primary' }, 'Zapisz'),
+  known && h('button', {
+    class: 'btn danger', type: 'button', onclick: () => {
+      state.supplements = state.supplements.filter((x) => x !== known);
+      done();
+    },
+  }, 'Usuń z listy')));
+}
+
 // --- treningi -------------------------------------------------------------
 
 /** Posiłki z rozmowy z Claude. Bez limitu 5 minut, bo zwykle wraca się tu prosto z rozmowy. */
@@ -475,9 +544,6 @@ function sendChanged() {
 }
 
 // --- dodawanie jedzenia ---------------------------------------------------
-
-/** Bez wielkich liter i polskich znaków, żeby „jablko” znalazło „Jabłko”. */
-const plain = (s) => s.toLocaleLowerCase('pl').replaceAll('ł', 'l').normalize('NFD').replace(/\p{M}/gu, '');
 
 function productRow(p, detail, onclick) {
   const { kcal } = p.per100;
@@ -627,6 +693,8 @@ function openPortion(source, meal = defaultMeal(), startWith = null) {
   };
   const picker = amountPicker(product, startWith || startingAmount(product), () => show());
   show();
+  // Przy tłustej rybie można od razu zaliczyć omega 3.
+  const replaced = isOilyFish(product.name) ? supplementDay(state, day).filter((s) => s.fish && !s.done) : [];
   const own = h('div', { class: 'stack' });
   const id = openSheet(product.name, form((f) => {
     const got = picker.read();
@@ -635,6 +703,7 @@ function openPortion(source, meal = defaultMeal(), startWith = null) {
     (state.diary[day] ||= []).push({
       id: uid(), meal: f.meal.value, name: product.name, ...got, per100: product.per100, productId: product.id,
     });
+    if (f.replace?.checked) for (const s of replaced) markSupplement(s.id, 'fish');
     if (persistDiary()) { sheet.close(); toast(`Dodano: ${product.name}`); }
     render();
   },
@@ -644,6 +713,9 @@ function openPortion(source, meal = defaultMeal(), startWith = null) {
   looksWrong(product.per100) && h('p', { class: 'warn' }, 'Kalorie nie zgadzają się z makroskładnikami. Porównaj dane z etykietą.'),
   ...picker.nodes,
   mealSelect(meal),
+  replaced.length > 0 && h('label', { class: 'check' },
+    h('input', { type: 'checkbox', name: 'replace' }),
+    h('span', {}, `Zalicz: ${replaced.map((s) => s.name).join(', ')}`, h('span', { class: 'muted' }, 'Tłusta ryba zamiast suplementu.'))),
   h('button', { class: 'btn primary' }, day === today ? 'Dodaj' : `Dodaj (${dayLabel(day)})`)),
   own,
   h('button', { class: 'link', type: 'button', onclick: () => openProductForm(product, meal) }, 'Popraw dane produktu'));

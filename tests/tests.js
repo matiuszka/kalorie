@@ -149,8 +149,21 @@ const withSync = parseBackup(JSON.stringify({ app: 'kalorie', version: 1, diary:
 eq('kopia: wagi i wysyłka', [withSync.settings.autoSend, withSync.weights, withSync.sync], [0, { '2026-01-01': 80 }, { intervals: { sent: { '2026-01-01': '' }, queue: { '2026-01-02': true }, at: null } }]);
 const withChat = parseBackup(JSON.stringify({ app: 'kalorie', version: 1, inbox: { a1: 2, b2: 'x' }, diary: { '2026-01-01': [{ meal: 'Obiad', name: 'x', from: 'a1', total: per100 }] } }));
 eq('kopia: posiłki z rozmowy', [withChat.inbox, withChat.diary['2026-01-01'][0].from], [{ a1: 2 }, 'a1']);
+const pills = [{ id: 'o', name: 'Omega 3', active: true, fish: true }, { id: 'k', name: 'Kreatyna', active: true }, { id: 'a', name: 'Ashwagandha', active: false }];
+const marks = (taken, ...names) => c.supplementDay({ supplements: pills, taken: { d: taken }, diary: { d: names.map((name) => ({ name })) } }, 'd').map((x) => [x.id, x.done, x.byFish, x.eaten]);
+eq('tłuste ryby', ['Łosoś pieczony', 'Filet z łososia', 'ŚLEDŹ w oleju', 'Pasta z makreli', 'Pstrąg'].map(c.isOilyFish), [true, true, true, true, true]);
+eq('to nie tłuste ryby', ['Tuńczyk w wodzie', 'Dorsz', 'Śledziona', 'Kurczak', '', undefined].map(c.isOilyFish), [false, false, false, false, false, false]);
+eq('suplementy: wyłączony ukryty, ryba tylko podpowiada', marks({}, 'Ryż', 'Łosoś'), [['o', false, false, 'Łosoś'], ['k', false, false, null]]);
+eq('suplementy: zaliczone rybą', marks({ o: 'fish', k: true }, 'Łosoś').map((x) => x.slice(1, 3)), [[true, true], [true, false]]);
+eq('suplementy: bez ryby zaliczenie znika, kapsułka zostaje', [marks({ o: 'fish' })[0][1], marks({ o: true })[0][1]], [false, true]);
+eq('suplementy: dawne odhaczenie wyłączonego widać', marks({ a: true }).map((x) => x[0]), ['o', 'k', 'a']);
+const withPills = parseBackup(JSON.stringify({ app: 'kalorie', version: 1, diary: {}, supplements: [{ id: 'o', name: 'Omega 3', dose: '1 porcja', active: false, fish: true }, { id: 'x' }], taken: { '2026-01-01': { o: 'fish', k: true, z: 1 }, '2026-01-02': { z: 0 }, zly: { o: true } } }));
+eq('kopia: suplementy', [withPills.supplements, withPills.taken], [[{ id: 'o', name: 'Omega 3', dose: '1 porcja', active: false, fish: true }], { '2026-01-01': { o: 'fish', k: true } }]);
+eq('kopia: pusta lista suplementów zostaje', parseBackup('{"app":"kalorie","version":1,"diary":{},"supplements":[]}').supplements, []);
 const old = parseBackup('{"app":"kalorie","version":1,"diary":{}}');
 eq('stara kopia bez wysyłki', [old.settings.autoSend, old.weights, old.sync, old.inbox], [1, {}, {}, {}]);
+
+eq('stara kopia dostaje listę suplementów', [old.supplements.length, old.supplements.filter((x) => x.fish).map((x) => x.id), old.taken], [5, ['omega3'], {}]);
 
 document.getElementById('out').textContent = `${failed ? `NIEPOWODZENIA: ${failed}` : `Wszystkie testy przeszły (${out.length})`}\n\n${out.join('\n')}`;
 document.title = failed ? 'BŁĄD' : 'OK';

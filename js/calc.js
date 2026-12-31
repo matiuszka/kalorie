@@ -192,6 +192,30 @@ export function applyMeals({ diary, inbox }, meals, newId) {
   return { days: [...days], names };
 }
 
+// --- suplementy -----------------------------------------------------------
+
+/** Bez wielkich liter i polskich znaków, żeby „jablko” znalazło „Jabłko”. */
+export const plain = (s) => s.toLocaleLowerCase('pl').replaceAll('ł', 'l').normalize('NFD').replace(/\p{M}/gu, '');
+
+// Tłuste ryby według British Heart Foundation. Tuńczyk celowo się nie liczy.
+const OILY_FISH = /(^|[^\p{L}])(losos|makrel|sledz(?!ion)|sardyn|sardel|anchois|szprot|pstrag|wegorz|salmon|mackerel|herring|trout)/u;
+
+export const isOilyFish = (name) => OILY_FISH.test(plain(String(name ?? '')));
+
+/**
+ * Suplementy do pokazania w danym dniu: włączone oraz te, które wtedy odhaczono, choć dziś są wyłączone.
+ * `eaten` to nazwa tłustej ryby z dziennika. Zaliczenie rybą ('fish') przestaje działać, gdy ryba zniknie z dnia.
+ */
+export function supplementDay({ supplements, taken, diary }, day) {
+  const found = (diary[day] || []).find((e) => isOilyFish(e.name))?.name ?? null;
+  return supplements.map((s) => {
+    const eaten = s.fish ? found : null;
+    const mark = taken[day]?.[s.id];
+    const byFish = mark === 'fish' && !!eaten;
+    return { ...s, eaten, byFish, done: mark === true || byFish };
+  }).filter((s) => s.active || s.done);
+}
+
 /** Czy kalorie z grubsza zgadzają się z makro (błonnik, alkohol i słodziki dają odchyłki). */
 export function looksWrong(v) {
   const fromMacros = v.protein * 4 + v.carbs * 4 + v.fat * 9;

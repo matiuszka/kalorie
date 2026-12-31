@@ -4,6 +4,10 @@ import { num, macros } from './calc.js';
 const KEY = 'kalorie:v1';
 const SECRET = 'kalorie:intervals-key';
 
+// Bez dawek, bo repo jest publiczne. Dawkę wpisuje się w aplikacji. `fish`: może go zastąpić tłusta ryba.
+const SUPPLEMENTS = [['omega3', 'Omega 3'], ['kreatyna', 'Kreatyna'], ['beta-alanina', 'Beta-alanina'], ['kolagen', 'Kolagen'], ['ashwagandha', 'Ashwagandha']]
+  .map(([id, name]) => ({ id, name, dose: '', active: true, fish: id === 'omega3' }));
+
 const empty = () => ({
   version: 1,
   settings: { weight: null, baseKcal: null, adjustKcal: 0, proteinPerKg: 1.8, fatPerKg: 1, activityPct: 100, autoSend: 1 },
@@ -13,6 +17,8 @@ const empty = () => ({
   excluded: {},
   weights: {}, // waga z dnia, w którym zmieniono ją w ustawieniach
   inbox: {}, // posiłki odebrane z rozmowy z Claude: id i numer ostatniej poprawki
+  supplements: SUPPLEMENTS.map((s) => ({ ...s })),
+  taken: {}, // odhaczone suplementy: dzień, id i true albo 'fish', gdy zastąpiła go ryba
   sync: {}, // stan wysyłki osobno dla każdego miejsca z backends.js
   lastSync: null,
 });
@@ -63,9 +69,9 @@ const usedMeasure = (m) => {
   return isObj(m) && text(m.name) && n > 0 ? { name: text(m.name), amount: n } : undefined;
 };
 
-export function parseBackup(text) {
+export function parseBackup(json) {
   let d;
-  try { d = JSON.parse(text); } catch { throw new Error('To nie jest plik kopii zapasowej.'); }
+  try { d = JSON.parse(json); } catch { throw new Error('To nie jest plik kopii zapasowej.'); }
   if (!isObj(d) || d.app !== 'kalorie' || d.version !== 1 || !isObj(d.diary)) {
     throw new Error('To nie jest kopia zapasowa tej aplikacji.');
   }
@@ -106,6 +112,15 @@ export function parseBackup(text) {
     if (DAY.test(day) && num(kg) > 0) out.weights[day] = num(kg);
   }
   for (const [id, rev] of Object.entries(isObj(d.inbox) ? d.inbox : {})) if (num(rev) > 0) out.inbox[id] = num(rev);
+  // Brak pola oznacza kopię sprzed suplementów, a pusta lista to wybór użytkownika.
+  if (Array.isArray(d.supplements)) {
+    out.supplements = d.supplements.filter((s) => text(s?.id) && text(s?.name))
+      .map((s) => ({ id: text(s.id), name: text(s.name), dose: text(s.dose), active: s.active !== false, fish: s.fish === true }));
+  }
+  for (const [day, marks] of Object.entries(isObj(d.taken) ? d.taken : {})) {
+    const list = Object.entries(isObj(marks) ? marks : {}).filter(([, v]) => v === true || v === 'fish');
+    if (DAY.test(day) && list.length) out.taken[day] = Object.fromEntries(list);
+  }
   // Nie wiadomo, co wysłano po zrobieniu kopii, więc każdy dzień liczy się jako niewysłany.
   for (const [id, link] of Object.entries(isObj(d.sync) ? d.sync : {})) {
     const days = (o) => Object.keys(isObj(o) ? o : {}).filter((day) => DAY.test(day));
